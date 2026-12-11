@@ -47,3 +47,5 @@ npx wrangler@4 dev            # Cloudflare Worker version locally
 ## Sensible next steps
 
 Nothing outstanding. Keep CLAUDE.md/README in sync and the credit line intact.
+
+- **Friend's Night hub hooks (2026-12-12):** `/live` returns `{"rooms":n,"players":m}` (people connected; bots excluded) with `Access-Control-Allow-Origin: *`, cached 15 s per Worker instance; the hub shows "🔥 N people playing now". On load the client reads `#name=…` (set by the hub, never sent to a server) into its saved-name key, then removes it from the address bar. Keep both in Node and Cloudflare entry points.
