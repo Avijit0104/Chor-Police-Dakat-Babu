@@ -65,6 +65,19 @@ function saveSession(s) {
   }
 }
 
+// The Friend's Night hub passes the player's name as #name=… (the part after # never reaches a server).
+// Remember it as this game's saved name, then tidy the address bar.
+(function nameFromHub() {
+  const m = /(?:^#|&)name=([^&]*)/.exec(location.hash);
+  if (!m) return;
+  let name = '';
+  try { name = decodeURIComponent(m[1]).replace(/\s+/g, ' ').trim().slice(0, 16); } catch {}
+  if (name) {
+    try { localStorage.setItem('cpdb.name', name); } catch {}
+  }
+  history.replaceState(null, '', location.pathname + location.search);
+})();
+
 function savedName() {
   try {
     return localStorage.getItem('cpdb.name') ?? '';

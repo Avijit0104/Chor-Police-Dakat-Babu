@@ -157,6 +157,15 @@ const server = http.createServer((req, res) => {
   };
   const { pathname } = new URL(req.url, 'http://localhost');
   if (pathname === '/healthz') return reply(200, 'ok');
+  if (pathname === '/live') {
+    // how many rooms and people are playing right now (read by the Friend's Night hub, from any site)
+    let roomsLive = 0, players = 0;
+    for (const entry of rooms.values()) {
+      if (entry.sockets.size) { roomsLive++; players += entry.sockets.size; }
+    }
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' });
+    return res.end(JSON.stringify({ rooms: roomsLive, players }));
+  }
   let file;
   try {
     file = path.join(PUBLIC_DIR, decodeURIComponent(pathname === '/' ? '/index.html' : pathname));

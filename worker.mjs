@@ -30,10 +30,22 @@ const botDelay = (role, env) => {
   return min + randomInt(max - min + 1);
 };
 
+// /live: how many rooms and people are playing right now, for the Friend's Night hub's cards (any site may
+// read it). Kept for 15 s per Worker instance so the hub's once-a-minute checks rarely wake the game object.
+const LIVE_HEADERS = { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' };
+let liveCache = { at: 0, body: null };
+
 export default {
   async fetch(request, env) {
     const { pathname } = new URL(request.url);
     if (pathname === '/healthz') return new Response('ok', { headers: { 'Cache-Control': 'no-store' } });
+    if (pathname === '/live') {
+      if (!liveCache.body || Date.now() - liveCache.at > 15_000) {
+        const stub = env.GAME.get(env.GAME.idFromName('cpdb'), { locationHint: 'apac' });
+        liveCache = { at: Date.now(), body: await (await stub.fetch(new Request(new URL('/live', request.url)))).text() };
+      }
+      return new Response(liveCache.body, { headers: LIVE_HEADERS });
+    }
     if (pathname === '/ws') {
       if (request.headers.get('Upgrade') !== 'websocket') return new Response('Expected a WebSocket', { status: 426 });
       // One object runs every room. It is created near the first player (asia-pacific hint) and stays there.
@@ -54,7 +66,19 @@ export class Game extends DurableObject {
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
   }
 
-  async fetch() {
+  async fetch(request) {
+    if (new URL(request.url).pathname === '/live') {
+      // count from the open connections only (no storage reads): rooms with someone in them, and people
+      const rooms = new Set();
+      let players = 0;
+      for (const ws of this.ctx.getWebSockets()) {
+        const { code, playerId } = this.info(ws);
+        if (!code || playerId == null || !this.alive(ws)) continue;
+        rooms.add(code);
+        players++;
+      }
+      return Response.json({ rooms: rooms.size, players });
+    }
     const pair = new WebSocketPair();
     this.ctx.acceptWebSocket(pair[1]);
     pair[1].serializeAttachment({ code: null, playerId: null, since: Date.now() });
