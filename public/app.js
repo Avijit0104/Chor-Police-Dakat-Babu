@@ -338,11 +338,25 @@ function lobbyScreen(st) {
       <p class="room-code" aria-label="${esc(st.code)}">${letters}</p>
       <p class="hint">Friends tap Join and type this code.</p>
       <button class="btn" data-action="share">Share invite link</button>
+      ${openSwitch(st, isHost)}
     </section>
     <ul class="seats">${seats}</ul>
     <footer class="dock">${footer}</footer>
     ${rules()}
   </main>`;
+}
+
+// "Let anyone join": only the host can switch it (off for every new room); while it is on, the room is
+// listed on the Friend's Night hub and everyone else sees a badge.
+function openSwitch(st, isHost) {
+  if (isHost) {
+    return `
+      <label class="open-switch">
+        <input type="checkbox" data-action="open"${st.open ? ' checked' : ''}>
+        <span><b>🌍 Let anyone join</b><small>Shows this room on Friends Night</small></span>
+      </label>`;
+  }
+  return st.open ? '<span class="tag open-badge">🌍 Open to anyone</span>' : '';
 }
 
 function seat(st, p, isHost, i) {
@@ -668,6 +682,7 @@ const actions = {
   kick: (el) => once(el, { type: 'kick', playerId: el.dataset.id }),
   ready: (el) => send({ type: 'ready', value: el.dataset.value === 'true' }),
   stop: (el) => send({ type: 'stop', value: el.dataset.value === 'true' }),
+  open: (el) => send({ type: 'open', value: el.checked }),
   leave() {
     const midGame = S.state && !['lobby', 'over'].includes(S.state.phase);
     if (midGame && !confirm('Leave this game? You can come back by joining the same room with the same name.')) return;

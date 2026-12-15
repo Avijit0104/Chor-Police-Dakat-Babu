@@ -139,6 +139,7 @@ function handle(ws, msg) {
     case 'stop': room.voteStop(me, msg.value); break;
     case 'restart': room.restart(me); break;
     case 'kick': room.kick(me, msg.playerId); break;
+    case 'open': room.setOpen(me, msg.value); break;
     case 'leave':
       room.leave(me);
       detach(ws);
@@ -159,12 +160,19 @@ const server = http.createServer((req, res) => {
   if (pathname === '/healthz') return reply(200, 'ok');
   if (pathname === '/live') {
     // how many rooms and people are playing right now (read by the Friend's Night hub, from any site)
+    // plus "open": waiting rooms whose host turned on "Let anyone join", with a free seat and someone connected
     let roomsLive = 0, players = 0;
+    const open = [];
     for (const entry of rooms.values()) {
-      if (entry.sockets.size) { roomsLive++; players += entry.sockets.size; }
+      if (!entry.sockets.size) continue;
+      roomsLive++;
+      players += entry.sockets.size;
+      const listing = entry.room.listing();
+      if (listing) open.push({ listing, createdAt: entry.room.createdAt });
     }
+    open.sort((a, b) => b.createdAt - a.createdAt);
     res.writeHead(200, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' });
-    return res.end(JSON.stringify({ rooms: roomsLive, players }));
+    return res.end(JSON.stringify({ rooms: roomsLive, players, open: open.slice(0, 8).map((o) => o.listing) }));
   }
   let file;
   try {

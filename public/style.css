@@ -250,6 +250,22 @@ input:focus { outline: none; border-color: var(--police); box-shadow: 0 0 0 4px 
 .tag.off { color: var(--bad); }
 .tag.acting { color: var(--accent, var(--text)); background: color-mix(in srgb, var(--accent, #fff) 18%, transparent); animation: blink 1.4s ease-in-out infinite; }
 
+/* Lobby: the host's "Let anyone join" switch and the badge everyone else sees while it is on */
+.open-switch {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 4px 2px;
+  text-align: left;
+  cursor: pointer;
+}
+.open-switch input { flex: none; width: 22px; height: 22px; min-height: 0; padding: 0; margin: 0; accent-color: var(--good); cursor: pointer; }
+.open-switch span { display: flex; flex-direction: column; gap: 1px; }
+.open-switch b { font-weight: 700; }
+.open-switch small { font-size: 12px; color: var(--muted); }
+.tag.open-badge { color: var(--good); text-transform: none; letter-spacing: 0.02em; }
+
 .avatar {
   flex: none;
   display: grid;

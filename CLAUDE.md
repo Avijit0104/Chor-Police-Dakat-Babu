@@ -112,6 +112,7 @@ It has to cost nothing to build, host and play.
 - `stop {value}`
 - `restart`
 - `kick {playerId}`
+- `open {value}` (host only; others are ignored): the lobby's "🌍 Let anyone join" switch
 - `leave`
 
 **Server → client:**
@@ -123,7 +124,7 @@ It has to cost nothing to build, host and play.
 - `replaced` (the same seat was opened in another tab or phone; the newest one wins)
 
 **State shape:**
-- `{code, phase, you, hostId, players, round, history, standings}`
+- `{code, phase, you, hostId, open, players, round, history, standings}`
 - `players[i]`: `{id, name, bot, connected, total, ready, stopVote}`
 - `round`: `{number, babuId, policeId, yourRole, target}`, plus `roles`, `guessId`, `correct`, `points` after the round
 - `history[i]`: `{number, roles, points}`
@@ -218,3 +219,4 @@ As of 2026-10-24.
 - **2026-11-09:** Added the Cloudflare Workers version (`worker.mjs`, `wrangler.jsonc`) as the pilot for the Friend's Night hub. The client now sends a `ping` every 20 s and ignores `pong`. `test/play.js` accepts `TEST_URL` to test a running server; all checks pass on Node and on `wrangler dev`.
 - **2026-11-09:** README play link changed to `https://cpdb.avibose000.workers.dev/` (and the "server may take a minute to wake" sentence removed). Scoring changed: a caught Chor/Dakat gets -300/-600 and a Police who guesses wrong gets -900. Client shows negative deltas in red, and the result, hint and chit texts were reworded. `npm test` passes on Node (not rerun on `wrangler dev`). README screenshots not retaken yet; the result screenshot still shows the old "gets 0" wording.
 - **2026-11-10:** Chor chit changed from 300 to 400 at the owner's request (caught Chor now gets -400). Pushed the unpushed 2026-11-09 commit, so the README on GitHub now shows the Cloudflare link instead of Render. `npm test` passes on Node and on `wrangler dev`; deployed to Cloudflare. README screenshots retaken with the new scoring.
+- **2026-12-15:** Added "🌍 Let anyone join" for the Friend's Night hub: a host-only switch on the lobby's room-code card (off for every new room; others see a "🌍 Open to anyone" badge), client message `open {value}`, state field `open`. `/live` (Node and Cloudflare) now also returns `open: [{room, host, players, max}]` for waiting rooms with the switch on, a free seat and someone connected (max 8, newest first), built by `Room.listing()`. Checked with a scripted test of `game.js` and of the Durable Object with stubbed storage; `npm test` not run (no `node_modules`), README screenshots not retaken.

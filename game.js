@@ -38,6 +38,8 @@ class Room {
     this.history = [];
     this.standings = null;
     this.nextId = 1;
+    this.open = false; // the host's "Let anyone join": lists the waiting room on the Friend's Night hub
+    this.createdAt = Date.now();
   }
 
   player(id) {
@@ -119,6 +121,23 @@ class Room {
     if (!target || target.id === byId) throw new GameError('That player is not in the room.');
     if (target.connected) throw new GameError(`${target.name} is still connected.`);
     this.remove(target.id);
+  }
+
+  // Only the host can switch "Let anyone join"; it is ignored from anyone else.
+  setOpen(byId, value) {
+    if (byId !== this.effectiveHostId()) return;
+    this.open = !!value;
+  }
+
+  // This room's entry for /live's "open" list, or null if it shouldn't be listed: the host turned
+  // "Let anyone join" on, the game hasn't started and a seat is free. (The server also checks that
+  // someone is connected.) The hub opens <game url>?room=CODE with it.
+  listing() {
+    const humans = this.humans();
+    if (!this.open || this.phase !== 'lobby' || humans.length >= SEATS) return null;
+    const host = String(this.player(this.effectiveHostId())?.name ?? '')
+      .replace(/[\u0000-\u001f\u007f<>]/g, '').trim().slice(0, NAME_MAX).trim();
+    return { room: this.code, host: host || 'Host', players: humans.length, max: SEATS };
   }
 
   start(byId) {
@@ -250,6 +269,7 @@ class Room {
       phase: this.phase,
       you: id,
       hostId: this.effectiveHostId(),
+      open: !!this.open,
       players: this.players.map(({ id, name, bot, connected, total, ready, stopVote }) => ({ id, name, bot, connected, total, ready, stopVote })),
       round,
       history: this.history,

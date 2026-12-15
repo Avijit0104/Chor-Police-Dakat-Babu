@@ -30,8 +30,8 @@ const botDelay = (role, env) => {
   return min + randomInt(max - min + 1);
 };
 
-// /live: how many rooms and people are playing right now, for the Friend's Night hub's cards (any site may
-// read it). Kept for 15 s per Worker instance so the hub's once-a-minute checks rarely wake the game object.
+// /live: how many rooms and people are playing right now, plus the waiting rooms whose host turned on
+// "Let anyone join" ("open"), for the Friend's Night hub's cards (any site may read it). Kept for 15 s per Worker instance so the hub's once-a-minute checks rarely wake the game object.
 const LIVE_HEADERS = { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' };
 let liveCache = { at: 0, body: null };
 
@@ -68,7 +68,7 @@ export class Game extends DurableObject {
 
   async fetch(request) {
     if (new URL(request.url).pathname === '/live') {
-      // count from the open connections only (no storage reads): rooms with someone in them, and people
+      // count from the open connections: rooms with someone in them, and people
       const rooms = new Set();
       let players = 0;
       for (const ws of this.ctx.getWebSockets()) {
@@ -77,7 +77,16 @@ export class Game extends DurableObject {
         rooms.add(code);
         players++;
       }
-      return Response.json({ rooms: rooms.size, players });
+      // "open": waiting rooms whose host turned on "Let anyone join", with a free seat and someone connected
+      // (only rooms in `rooms` have a live connection; they are almost always in memory already).
+      const open = [];
+      for (const code of rooms) {
+        const entry = await this.load(code);
+        const listing = entry?.room.listing();
+        if (listing) open.push({ listing, createdAt: entry.room.createdAt ?? 0 });
+      }
+      open.sort((a, b) => b.createdAt - a.createdAt);
+      return Response.json({ rooms: rooms.size, players, open: open.slice(0, 8).map((o) => o.listing) });
     }
     const pair = new WebSocketPair();
     this.ctx.acceptWebSocket(pair[1]);
@@ -246,6 +255,7 @@ export class Game extends DurableObject {
       case 'stop': room.voteStop(me, msg.value); break;
       case 'restart': room.restart(me); break;
       case 'kick': room.kick(me, msg.playerId); break;
+      case 'open': room.setOpen(me, msg.value); break;
       case 'leave':
         room.leave(me);
         this.detach(ws);
