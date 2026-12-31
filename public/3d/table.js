@@ -436,7 +436,8 @@ function pose(s, dt) {
 const view = { round: null, phase: null, shuffleUntil: 0, picked: new Set(), suspect: null, st: null, shot: 'wide', shotAt: 0, bubble: null, sirenUntil: 0 };
 let timers = [];
 const later = (s, fn) => timers.push({ at: T + s, fn });
-export const shuffling = () => T < view.shuffleUntil;
+// the shuffle's end on the wall clock too, so a slow or paused tab doesn't hold up picking
+export const shuffling = () => T < view.shuffleUntil && performance.now() < (view.shuffleWall || 0);
 
 export function update(st, ui = {}) {
   if (!scene) return;
@@ -474,6 +475,7 @@ export function update(st, ui = {}) {
 
 function startShuffle(st) {
   view.shuffleUntil = T + SHUFFLE_S;
+  view.shuffleWall = performance.now() + SHUFFLE_S * 1000;
   // the last one to pick mixes the chits
   const dealer = P.get(st.round.order?.[st.round.order.length - 1]) || [...P.values()][0];
   view.dealer = dealer;
@@ -706,14 +708,15 @@ function direct(dt, st, suspects) {
   if (shot === 'babu' && !P.get(r.babuId)) shot = 'wide';
   if (shot === 'suspects' && suspects.length !== 2) shot = 'wide';
   if (shot === 'table') {
-    if (shuffling() || st.phase !== 'pick') { wantAt.set(0, TH, 0); wantPos.copy(meSeat.pos).multiplyScalar(0.9 * far).setY(TH + 0.75 * far); }
+    // high behind your own kid, so your kid's head never hides the table
+    if (shuffling() || st.phase !== 'pick') { wantAt.set(0, TH, 0); wantPos.copy(meSeat.pos).multiplyScalar(1.25 * far).setY(1.45 * far); }
     else {
       const picker = P.get(r.pickTurn);
-      if (!picker || picker.id === me) { wantAt.set(0, TH, 0).addScaledVector(meSeat.fwd, 0.02); wantPos.copy(meSeat.pos).multiplyScalar(0.55 * far).setY(TH + 0.55 * far); }
+      if (!picker || picker.id === me) { wantAt.set(0, TH, 0).addScaledVector(meSeat.fwd, 0.04); wantPos.copy(meSeat.pos).multiplyScalar(0.95 * far).setY(1.3 * far); }
       else { // watch the picker reach for a chit
         picker.kid.headWorld(_a);
         wantAt.lerpVectors(_a, _b.set(0, TH, 0), 0.55);
-        wantPos.copy(picker.pos).addScaledVector(picker.fwd, 1.55 * far).setY(TH + 0.55 * far).addScaledVector(picker.right, 0.25);
+        wantPos.copy(picker.pos).addScaledVector(picker.fwd, 1.45 * far).setY(1.4 * far).addScaledVector(picker.right, 0.3);
       }
     }
   } else if (shot === 'babu') face(P.get(r.babuId));
@@ -728,8 +731,8 @@ function direct(dt, st, suspects) {
     const dir = V().subVectors(mid, _d).setY(0).normalize();
     wantPos.copy(_d).addScaledVector(dir, -0.55 * far).addScaledVector(UP, 0.22 * far).addScaledVector(V().crossVectors(dir, UP), 0.18);
   } else {
-    wantAt.set(0, TH + 0.1, 0);
-    wantPos.copy(meSeat.pos).multiplyScalar(2.2 * far).setY(TH + 0.95 * far);
+    wantAt.set(0, TH + 0.05, 0).addScaledVector(meSeat.fwd, 0.12);
+    wantPos.copy(meSeat.pos).multiplyScalar(1.9 * far).setY(1.7 * far);
   }
   const k = 1 - Math.exp(-dt * 2.6);
   camPos.lerp(wantPos, k); camAt.lerp(wantAt, k);
@@ -743,6 +746,8 @@ function tags(st) {
   for (const s of P.values()) {
     const p = st.players.find((x) => x.id === s.id);
     if (!p) continue;
+    // your own kid has its back to the camera: no tag (the corner chit and the prompt say who you are)
+    if (s.id === me) { s.tag.style.display = 'none'; continue; }
     s.kid.headWorld(_a).addScaledVector(UP, 0.3);
     _a.project(camera);
     const vis = _a.z < 1 && Math.abs(_a.x) < 1.2 && Math.abs(_a.y) < 1.2;

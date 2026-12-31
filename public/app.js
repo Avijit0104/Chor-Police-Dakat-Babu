@@ -726,11 +726,15 @@ function load3D() {
         },
       });
       S.t3 = m;
-      try {
-        S.pics = m.portraits();
-      } catch {}
       S.t3State = 'ready';
       render();
+      // the kids' pictures for the lobby, once their textures have had time to load
+      setTimeout(() => {
+        try {
+          S.pics = m.portraits();
+        } catch {}
+        render();
+      }, 2500);
     })
     .catch((err) => {
       console.error(err);
