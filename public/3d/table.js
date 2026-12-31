@@ -861,10 +861,11 @@ function direct(dt, st, suspects) {
   const meSeat = P.get(me);
   const far = camera.aspect < 1 ? Math.pow(1 / camera.aspect, 0.75) : 1; // a tall phone screen needs the camera further back
   // close on one kid's face; the camera stays in front of the kid across the table, never inside their head
-  const face = (s, dist = 0.82) => {
+  // (on an upright phone it rises over that kid's head and looks down, so the Babu isn't a giant close-up)
+  const face = (s) => {
     s.kid.headWorld(_a);
-    wantAt.copy(_a).addScaledVector(UP, -0.06);
-    wantPos.copy(_a).addScaledVector(s.fwd, dist).addScaledVector(UP, 0.12 + 0.12 * (far - 1)).addScaledVector(s.right, 0.1);
+    wantAt.copy(_a).addScaledVector(UP, -0.1 - 0.1 * (far - 1));
+    wantPos.copy(_a).addScaledVector(s.fwd, 0.82 + 0.5 * (far - 1)).addScaledVector(UP, 0.12 + 0.55 * (far - 1)).addScaledVector(s.right, 0.1);
   };
   let shot = view.shot;
   if (shot === 'babu' && !P.get(r.babuId)) shot = 'wide';
