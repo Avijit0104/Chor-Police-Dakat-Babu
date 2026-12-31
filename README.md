@@ -19,6 +19,13 @@ Free, nothing to download, works in any phone browser.
   <img src="docs/screenshots/8-over.png" width="200" alt="Game over with the final standings">
 </p>
 
+## Two ways to play
+
+- **🎬 Animated 3D:** pick one of nine kids (Avijit, Titun, Vombol, Lullu, Bisu, Kanu, Munu, Suvo, Guddu). The four of you sit round a table in an old Bengali room. A pair of hands mixes the chits, then everyone picks a chit one by one: tap one and it opens just for you. The Babu calls out "Find the Chor!" or "Find the Dakat!", and the Police looks from one nervous suspect to the other, taps one and presses **Complete guess**. Turn your phone sideways and tap ⛶ for full screen.
+- **🃏 Normal:** the classic chit screens, quick and light.
+
+Pick the style on the start screen before you create a room; the host can switch it in the lobby. Scoring is the same in both.
+
 ## Start a game
 
 1. Open the link and type your name.
@@ -87,3 +94,7 @@ Open the link in Chrome and tap **Install CPDB on this phone** on the start scre
 ---
 
 <p align="center">Created by <b>Avijit Bose</b></p>
+
+## Credits
+
+The Animated mode's kids come from the Double Take game. Their heads, hair, eyebrows, skin and clothes are from the MakeHuman project's system assets (CC0, see `public/3d/models/MAKEHUMAN_LICENSE.txt`); the base bodies and animations are by Quaternius (CC0, see `public/3d/models/chars/`).

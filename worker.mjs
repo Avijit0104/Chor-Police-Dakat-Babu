@@ -21,10 +21,12 @@ const MAX_MESSAGE = 4096;
 const STALE_MS = 150_000;
 const CLEANUP_EVERY_MS = 30 * 60_000;
 // Same bot pauses as server.js: [shortest, longest] in ms.
-const BOT_PAUSE = { babu: [3000, 4500], police: [3500, 5500] };
+const BOT_PAUSE = { babu: [3000, 4500], police: [3500, 5500], pick: [1300, 2200], firstpick: [4700, 5600] };
+const AUTOPICK_MS = 25_000;
 
 const randomInt = (n) => crypto.getRandomValues(new Uint32Array(1))[0] % n;
 const botDelay = (role, env) => {
+  if (role === 'autopick') return Number(env.AUTOPICK_MS) || AUTOPICK_MS;
   if (env.BOT_DELAY_MS) return Number(env.BOT_DELAY_MS);
   const [min, max] = BOT_PAUSE[role];
   return min + randomInt(max - min + 1);
@@ -183,7 +185,11 @@ export class Game extends DurableObject {
   // (Also restarts a bot's move that was waiting when the object went to sleep or restarted.)
   runBots(entry) {
     const move = entry.room.botMove();
-    if (entry.botTimer || !move) return;
+    if (entry.botTimer && entry.botKey === move?.key) return;
+    clearTimeout(entry.botTimer);
+    entry.botTimer = null;
+    if (!move) return;
+    entry.botKey = move.key;
     entry.botTimer = setTimeout(() => {
       entry.botTimer = null;
       try { entry.room.botMove()?.run(); } catch (err) { console.error(err); }
@@ -224,6 +230,7 @@ export class Game extends DurableObject {
         if (count >= MAX_ROOMS) throw new GameError('The server is busy. Try again in a bit.');
         const room = new Room(await this.newCode());
         const player = room.join(msg.name);
+        room.mode = msg.mode === 'animated' ? 'animated' : 'normal';
         const entry = { room, idleSince: null, botTimer: null };
         this.rooms.set(room.code, entry);
         this.scheduleCleanup();
@@ -256,6 +263,9 @@ export class Game extends DurableObject {
       case 'restart': room.restart(me); break;
       case 'kick': room.kick(me, msg.playerId); break;
       case 'open': room.setOpen(me, msg.value); break;
+      case 'mode': room.setMode(me, msg.value); break;
+      case 'kid': room.setKid(me, msg.value); break;
+      case 'pick': room.pick(me, msg.chit); break;
       case 'leave':
         room.leave(me);
         this.detach(ws);

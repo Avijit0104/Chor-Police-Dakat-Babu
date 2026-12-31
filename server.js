@@ -18,8 +18,13 @@ const MAX_ROOMS = 2000;
 // pause starts with the round, so it includes the phones' 0.8 s shuffle screen;
 // a Police bot gets longer so everyone can watch the investigation.
 // Tests set BOT_DELAY_MS to keep it quick.
-const BOT_PAUSE = { babu: [3000, 4500], police: [3500, 5500] };
+// Animated mode: a bot picks its chit after 1.3-2.2 s; the first pick of a round also waits for the
+// phones' 3.4 s shuffle. A person who doesn't pick within 25 s gets a chit picked for them (autopick;
+// AUTOPICK_MS changes it, BOT_DELAY_MS doesn't).
+const BOT_PAUSE = { babu: [3000, 4500], police: [3500, 5500], pick: [1300, 2200], firstpick: [4700, 5600] };
+const AUTOPICK_MS = Number(process.env.AUTOPICK_MS) || 25_000;
 function botDelay(role) {
+  if (role === 'autopick') return AUTOPICK_MS;
   if (process.env.BOT_DELAY_MS) return Number(process.env.BOT_DELAY_MS);
   const [min, max] = BOT_PAUSE[role];
   return min + crypto.randomInt(max - min + 1);
@@ -62,9 +67,15 @@ function broadcast(entry) {
 }
 
 // If it is a bot's turn, make its move after a pause, then tell everyone.
+// A timer that is waiting for a move that is no longer due (say a person picked their chit before the
+// autopick) is replaced.
 function runBots(entry) {
   const move = entry.room.botMove();
-  if (entry.botTimer || !move) return;
+  if (entry.botTimer && entry.botKey === move?.key) return;
+  clearTimeout(entry.botTimer);
+  entry.botTimer = null;
+  if (!move) return;
+  entry.botKey = move.key;
   entry.botTimer = setTimeout(() => {
     entry.botTimer = null;
     try {
@@ -111,6 +122,7 @@ function handle(ws, msg) {
       if (rooms.size >= MAX_ROOMS) throw new GameError('The server is busy. Try again in a bit.');
       const room = new Room(newCode());
       const player = room.join(msg.name);
+      room.mode = msg.mode === 'animated' ? 'animated' : 'normal';
       const entry = { room, sockets: new Map(), idleSince: Date.now() };
       rooms.set(room.code, entry);
       return attach(ws, entry, player);
@@ -140,6 +152,9 @@ function handle(ws, msg) {
     case 'restart': room.restart(me); break;
     case 'kick': room.kick(me, msg.playerId); break;
     case 'open': room.setOpen(me, msg.value); break;
+    case 'mode': room.setMode(me, msg.value); break;
+    case 'kid': room.setKid(me, msg.value); break;
+    case 'pick': room.pick(me, msg.chit); break;
     case 'leave':
       room.leave(me);
       detach(ws);

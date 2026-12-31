@@ -13,6 +13,8 @@ CPDB (Chor Police Dakat Babu) is a **4-player chit/role-guessing game** the owne
 
 ## Status
 
+- 2026-12-31: Animated 3D mode added beside Normal (kids from Double Take at a table, chits picked one by one; `public/3d/table.js`, phase `pick`). See CLAUDE.md → "Animated mode".
+
 Finished and playable. First of the games moved to Cloudflare (2026-11-09).
 
 ## Game rules (as the owner specified)

@@ -10,6 +10,13 @@ const ROLE = {
 // How long the "shuffling the chits" screen shows before each round.
 const SHUFFLE_MS = 800;
 
+// Animated mode's kids, in the server's order (game.js KIDS, public/3d/js/shared/cast.js).
+const KIDS = ['Avijit', 'Titun', 'Vombol', 'Lullu', 'Bisu', 'Kanu', 'Munu', 'Suvo', 'Guddu'];
+const ANIM_PHASES = ['pick', 'choose', 'guess', 'result'];
+const stage3d = document.getElementById('stage3d');
+const tags3d = document.getElementById('tags3d');
+const revealBox = document.getElementById('reveal3d');
+
 const app = document.getElementById('app');
 const banner = document.getElementById('banner');
 const toastBox = document.getElementById('toast');
@@ -32,6 +39,12 @@ const S = {
   replaced: false,
   open: {}, // which <details> sections are expanded, so re-renders keep them
   installPrompt: null,
+  t3: null, // the 3D table (public/3d/table.js) once it has loaded
+  t3State: 'idle', // idle, loading, ready or failed (no WebGL, or the files didn't load)
+  pics: null, // little pictures of the nine kids for the lobby
+  suspect: null, // Animated mode: the suspect the Police has tapped, before pressing Complete guess
+  revealKey: null, // the round whose chit-opening card has been shown
+  pickSent: null,
 };
 
 // ---------- storage (can throw in private mode, so every call is guarded) ----------
@@ -133,7 +146,9 @@ function receive(msg) {
       if (!S.session) return; // a late update for a room we just left
       {
         const before = S.state?.phase;
+        const old = S.state;
         S.state = msg.state;
+        animatedEvents(old, S.state);
         // A round just started (not a reload mid-round): shuffle the chits first.
         if (S.state.phase === 'choose' && (before === 'lobby' || before === 'result')) {
           S.shuffleUntil = Date.now() + SHUFFLE_MS;
@@ -170,8 +185,8 @@ function leaveLocally() {
 function nudgeIfMyTurn() {
   const st = S.state;
   const r = st.round;
-  const mine = Boolean(r) && ((st.phase === 'choose' && r.babuId === st.you) || (st.phase === 'guess' && r.policeId === st.you));
-  const key = mine ? `${st.phase}:${r.number}` : null;
+  const mine = Boolean(r) && ((st.phase === 'pick' && r.pickTurn === st.you) || (st.phase === 'choose' && r.babuId === st.you) || (st.phase === 'guess' && r.policeId === st.you));
+  const key = mine ? `${st.phase}:${r.number}:${Object.keys(r.picks ?? {}).length}` : null;
   // Chrome only allows vibrating after the player has tapped the page once.
   if (key && key !== S.turnKey && navigator.userActivation?.hasBeenActive !== false) {
     try {
@@ -189,10 +204,20 @@ function render() {
   banner.hidden = S.online || !inRoom || S.replaced;
   app.classList.toggle('offline', !S.online && inRoom && !S.replaced);
   const st = S.state;
+  if (st?.mode === 'animated' && !S.replaced) load3D();
+  const anim = Boolean(st) && !S.replaced && st.mode === 'animated' && ANIM_PHASES.includes(st.phase) && S.t3State !== 'failed';
+  const live = anim && S.t3State === 'ready';
+  document.body.classList.toggle('anim', anim);
+  if (S.t3) {
+    S.t3.show(live);
+    if (live) S.t3.update(st, { suspect: S.suspect });
+  }
+  if (!live && !revealBox.hidden) revealBox.hidden = true;
   if (S.replaced) show('replaced', replacedScreen);
   else if (!st) S.session ? show('loading', loadingScreen) : showHome();
   else if (st.phase === 'lobby') show('lobby', () => lobbyScreen(st), `lobby:${st.code}`);
   else if (st.phase === 'over') show('over', () => overScreen(st), `over:${st.code}:${st.history.length}`);
+  else if (anim) live ? show('anim', () => animScreen(st), `anim:${st.phase}:${st.round.number}`) : show('anim-load', () => tableLoading(st));
   else if (st.phase === 'choose' && Date.now() < S.shuffleUntil) show('shuffle', () => shuffleScreen(st), `shuffle:${st.round.number}`);
   else show('game', () => gameScreen(st), `${st.phase}:${st.round.number}`);
   keepAwake();
@@ -282,6 +307,10 @@ function homeScreen() {
       <label class="field">Your name
         <input id="name" maxlength="16" autocomplete="nickname" enterkeyhint="go" placeholder="Type your name" value="${esc(savedName())}">
       </label>
+      <div class="mode-pick" role="group" aria-label="Game style">
+        <span class="eyebrow">Game style</span>
+        ${['animated', 'normal'].map((m) => `<button class="btn small${savedMode() === m ? ' on' : ''}" data-action="homeMode" data-value="${m}" aria-pressed="${savedMode() === m}">${MODE_LABEL[m]}</button>`).join('')}
+      </div>
       <button class="btn big${code ? '' : ' primary'}" data-action="create">Create a room</button>
       <div class="divider">or join a friend</div>
       <div class="join-row">
@@ -340,6 +369,8 @@ function lobbyScreen(st) {
       <button class="btn" data-action="share">Share invite link</button>
       ${openSwitch(st, isHost)}
     </section>
+    ${modeSwitch(st, isHost)}
+    ${kidPicker(st)}
     <ul class="seats">${seats}</ul>
     <footer class="dock">${footer}</footer>
     ${rules()}
@@ -372,7 +403,7 @@ function seat(st, p, isHost, i) {
   S.seen.add(seenKey);
   return `
   <li class="seat${p.id === st.you ? ' me' : ''}${p.connected ? '' : ' away'}${isNew ? ' new' : ''}" style="--i:${i}">
-    ${avatar(p)}
+    ${st.mode === 'animated' && p.kid != null ? `<span class="avatar kid-av">${kidFace(p.kid)}</span>` : avatar(p)}
     <span class="who"><span class="name">${esc(p.name)}</span>${tags.join('')}</span>
     ${remove}
   </li>`;
@@ -394,7 +425,7 @@ function shuffleScreen(st) {
 
 function gameScreen(st) {
   const r = st.round;
-  const turn = (st.phase === 'choose' && st.you === r.babuId) || (st.phase === 'guess' && st.you === r.policeId);
+  const turn = (st.phase === 'pick' && st.you === r.pickTurn) || (st.phase === 'choose' && st.you === r.babuId) || (st.phase === 'guess' && st.you === r.policeId);
   const mood = st.phase === 'result' ? (r.correct ? ' caught' : ' missed') : '';
   return `
   <main class="screen game ${st.phase}">
@@ -415,12 +446,12 @@ function boardRow(st, p, i) {
   // even on your own row, so nobody can read your role off your screen.
   const role = revealed ? r.roles[p.id] : p.id === r.babuId ? 'babu' : p.id === r.policeId ? 'police' : null;
   // Whoever has to move right now glows.
-  const acting = (st.phase === 'choose' && p.id === r.babuId) || (st.phase === 'guess' && p.id === r.policeId);
+  const acting = (st.phase === 'pick' && p.id === r.pickTurn) || (st.phase === 'choose' && p.id === r.babuId) || (st.phase === 'guess' && p.id === r.policeId);
   const wanted = revealed && Object.keys(r.roles).find((id) => r.roles[id] === r.target);
   const tags = [];
   if (p.id === st.you) tags.push('<span class="you">you</span>');
   if (!p.connected) tags.push('<span class="tag off">offline</span>');
-  if (acting) tags.push(`<span class="tag acting">${st.phase === 'choose' ? 'choosing' : 'investigating'}</span>`);
+  if (acting) tags.push(`<span class="tag acting">${{ pick: 'picking', choose: 'choosing', guess: 'investigating' }[st.phase]}</span>`);
   if (revealed && p.ready) tags.push('<span class="mark" title="Ready">✓</span>');
   if (p.stopVote) tags.push('<span class="mark stop" title="Voted to stop">✋</span>');
   const pts = revealed ? r.points[p.id] : null;
@@ -446,6 +477,19 @@ function stage(st) {
   const r = st.round;
   const babu = nameOf(st, r.babuId);
   const police = nameOf(st, r.policeId);
+
+  if (st.phase === 'pick') {
+    if (r.pickTurn === st.you) {
+      return `
+        <p class="eyebrow">Your turn</p>
+        <h2>Pick a chit 🤞</h2>
+        <div class="choices pick-chits">${freeChits(r).map((i) => `<button class="btn chit-btn" data-action="pick" data-chit="${i}">🧾 ${i + 1}</button>`).join('')}</div>`;
+    }
+    return `
+      <p class="eyebrow">Round ${r.number}</p>
+      <h2>${nameOf(st, r.pickTurn)} is picking a chit${dots()}</h2>
+      <p>${r.picks[st.you] != null ? 'You have your chit.' : 'Wait for your turn to pick.'}</p>`;
+  }
 
   if (st.phase === 'choose') {
     if (st.you === r.babuId) {
@@ -521,8 +565,12 @@ function resultText(st) {
 function myChit(st) {
   const r = st.round;
   const role = r.yourRole;
-  if (role !== 'chor' && role !== 'dakat') return '';
+  // Babu and Police are public once everyone has a chit; in Animated mode's picking they're still secret.
+  const secret = role === 'chor' || role === 'dakat' || (st.phase === 'pick' && role);
+  if (!secret) return '';
   let note = `${ROLE[role].points} points, but -${ROLE[role].points} if the Police catches you`;
+  if (role === 'babu') note = '1200 points are yours!';
+  if (role === 'police') note = 'Find the one the Babu names';
   if (st.phase === 'guess') {
     note = r.target === role ? 'The Police is hunting you. Poker face! 😐' : `You're safe this round: ${ROLE[role].points} points`;
   }
@@ -632,6 +680,235 @@ function toast(text, ms = 3000) {
   toast.timer = setTimeout(() => toastBox.classList.remove('show'), ms);
 }
 
+// ---------- Animated mode (the 3D table) ----------
+
+const MODE_LABEL = { animated: '🎬 Animated 3D', normal: '🃏 Normal' };
+
+// The game style picked on the start screen (Animated unless they picked Normal before).
+function savedMode() {
+  try {
+    return localStorage.getItem('cpdb.mode') === 'normal' ? 'normal' : 'animated';
+  } catch {
+    return 'animated';
+  }
+}
+
+function webglOK() {
+  try {
+    const c = document.createElement('canvas');
+    return Boolean(c.getContext('webgl2') || c.getContext('webgl'));
+  } catch {
+    return false;
+  }
+}
+
+// Loads the 3D table once, as soon as a room is in Animated mode (in the lobby, so it is ready by the first
+// round). If this phone has no WebGL or the files don't load, the game carries on with the classic screens.
+function load3D() {
+  if (S.t3State !== 'idle') return;
+  if (!webglOK()) {
+    S.t3State = 'failed';
+    return;
+  }
+  S.t3State = 'loading';
+  import('/3d/table.js')
+    .then(async (m) => {
+      await m.init(stage3d, tags3d, {
+        onChit: (i) => pickChit(i),
+        onSuspect: (id) => {
+          S.suspect = id;
+          render();
+        },
+        onChange: () => render(),
+        onProgress: (f) => {
+          const bar = document.getElementById('load3d');
+          if (bar) bar.style.width = `${Math.round(f * 100)}%`;
+        },
+      });
+      S.t3 = m;
+      try {
+        S.pics = m.portraits();
+      } catch {}
+      S.t3State = 'ready';
+      render();
+    })
+    .catch((err) => {
+      console.error(err);
+      S.t3State = 'failed';
+      toast('The 3D table could not load on this phone, so this game uses the classic screens.', 5000);
+      render();
+    });
+}
+
+// Things that happen once when a new state arrives: the Police's tapped suspect is forgotten between
+// rounds, and your chit opens on screen right after you pick it (not again after a reload).
+function animatedEvents(old, st) {
+  const r = st.round;
+  if (!r || st.phase !== 'guess' || old?.round?.number !== r.number) S.suspect = null;
+  if (st.mode !== 'animated' || !r?.picks) return;
+  const key = `${st.code}:${r.number}`;
+  if (r.picks[st.you] == null || !r.yourRole || S.revealKey === key) return;
+  const fresh = old?.round?.number === r.number && old.round.picks?.[st.you] == null;
+  S.revealKey = key;
+  if (fresh && S.t3State === 'ready') setTimeout(() => showReveal(r.yourRole), 900);
+}
+
+// A big paper chit unfolds in the middle of the screen with your role on it, then goes away.
+function showReveal(role) {
+  if (!document.body.classList.contains('anim')) return;
+  const r = ROLE[role];
+  const note = role === 'babu' ? '1200 points are yours!' : role === 'police' ? 'Wait for the Babu, then find the thief' : 'Keep it secret! 🤫';
+  revealBox.innerHTML = `<div class="reveal-chit ${role}"><span class="icon">${r.icon}</span><b>${r.name}</b><small>${r.points} points</small><p>${note}</p></div>`;
+  revealBox.hidden = false;
+  clearTimeout(showReveal.timer);
+  showReveal.timer = setTimeout(() => (revealBox.hidden = true), 2700);
+}
+revealBox.addEventListener('click', () => (revealBox.hidden = true));
+
+function freeChits(r) {
+  const taken = new Set(Object.values(r.picks ?? {}));
+  return [0, 1, 2, 3].filter((i) => !taken.has(i));
+}
+
+function pickChit(i) {
+  const st = S.state;
+  const r = st?.round;
+  if (st?.phase !== 'pick' || r.pickTurn !== st.you || !freeChits(r).includes(i)) return;
+  if (S.t3?.shuffling()) return;
+  const key = `${st.code}:${r.number}`;
+  if (S.pickSent === key) return;
+  S.pickSent = key;
+  send({ type: 'pick', chit: i });
+}
+
+function modeSwitch(st, isHost) {
+  const mode = st.mode === 'animated' ? 'animated' : 'normal';
+  if (!isHost) return `<p class="hint mode-note">Game style: <b>${MODE_LABEL[mode]}</b></p>`;
+  return `
+    <div class="mode-pick" role="group" aria-label="Game style">
+      <span class="eyebrow">Game style</span>
+      ${['animated', 'normal'].map((m) => `<button class="btn small${mode === m ? ' on' : ''}" data-action="mode" data-value="${m}" aria-pressed="${mode === m}">${MODE_LABEL[m]}</button>`).join('')}
+    </div>`;
+}
+
+function kidFace(i) {
+  return S.pics?.[i] ? `<img src="${S.pics[i]}" alt="">` : `<span class="kid-dot k${i}">${KIDS[i][0]}</span>`;
+}
+
+// Animated mode: everyone picks one of the nine kids. A kid someone else has is greyed out.
+function kidPicker(st) {
+  if (st.mode !== 'animated') return '';
+  const me = st.players.find((p) => p.id === st.you);
+  const cells = KIDS.map((name, i) => {
+    const who = st.players.find((p) => p.kid === i);
+    const mine = who?.id === st.you;
+    const taken = who && !mine;
+    return `<button class="kid${mine ? ' mine' : ''}${taken ? ' taken' : ''}" data-action="kid" data-value="${i}"${taken ? ' disabled' : ''} aria-pressed="${mine}">
+      ${kidFace(i)}<b>${name}</b>${taken ? `<small>${esc(who.name)}</small>` : ''}</button>`;
+  }).join('');
+  const hint = me.kid == null ? 'Tap a kid to play as them. Anyone without a kid gets a free one at the start.' : `You're ${KIDS[me.kid]} at the table.`;
+  const loading = S.t3State === 'loading' ? `<p class="hint">Setting up the 3D table${dots()}</p>` : S.t3State === 'failed' ? '<p class="hint">This phone can\'t show the 3D table, so you\'ll see the classic screens.</p>' : '';
+  return `
+    <section class="panel kids">
+      <p class="eyebrow">Pick your kid</p>
+      <div class="kid-grid">${cells}</div>
+      <p class="hint">${hint}</p>
+      ${loading}
+    </section>`;
+}
+
+function tableLoading(st) {
+  return `
+  <main class="screen">
+    ${topbar(`Round ${st.round.number}`, st)}
+    <section class="panel center">
+      <h2>Setting the table${dots()}</h2>
+      <div class="loadbar"><i id="load3d"></i></div>
+      <p class="hint">The kids are taking their seats.</p>
+    </section>
+  </main>`;
+}
+
+// The screen over the 3D table: a slim bar at the top and one card at the bottom that says what's
+// happening and holds the buttons for whoever has to act.
+function animScreen(st) {
+  const r = st.round;
+  const turn = (st.phase === 'pick' && r.pickTurn === st.you && !S.t3.shuffling()) || (st.phase === 'choose' && r.babuId === st.you) || (st.phase === 'guess' && r.policeId === st.you);
+  const mood = st.phase === 'result' ? (r.correct ? ' caught' : ' missed') : '';
+  const corner = st.phase === 'result' ? '' : myChit(st);
+  return `
+  <main class="anim-hud ${st.phase}">
+    <header class="topbar hud-bar">
+      <button class="link" data-action="leave">✕ Leave</button>
+      <span class="title">Round ${r.number}</span>
+      <span class="hud-right"><button class="btn small icon-btn" data-action="fullscreen" aria-label="Full screen">⛶</button><span class="code-pill">${esc(st.code)}</span></span>
+    </header>
+    ${corner ? `<div class="corner-chit">${corner}</div>` : ''}
+    <section class="prompt${turn ? ' your-turn' : ''}${mood}">${animPrompt(st)}</section>
+  </main>`;
+}
+
+function animPrompt(st) {
+  const r = st.round;
+  const babu = nameOf(st, r.babuId);
+  const police = nameOf(st, r.policeId);
+  const you = (id) => (id === st.you ? 'You' : nameOf(st, id));
+  const stop = `<details class="hud-more" data-key="hudmore"${S.open.hudmore ? ' open' : ''}><summary>More</summary>${stopButton(st)}${scoreSheet(st)}</details>`;
+
+  if (st.phase === 'pick') {
+    if (S.t3.shuffling()) return `<h2>Mixing the chits${dots()}</h2><p>Watch the hands! Everyone picks one by one.</p>`;
+    if (r.pickTurn === st.you) {
+      return `<p class="eyebrow">Your turn</p><h2>Tap a chit to pick it 🤞</h2>
+        <div class="chit-row">${freeChits(r).map((i) => `<button class="btn small" data-action="pick" data-chit="${i}">Chit ${i + 1}</button>`).join('')}</div>`;
+    }
+    const mine = r.picks[st.you] != null;
+    return `<h2>${nameOf(st, r.pickTurn)} is picking a chit${dots()}</h2><p>${mine ? 'You have your chit. Hold it at the top to peek.' : 'Your turn is coming.'}</p>${stop}`;
+  }
+
+  if (st.phase === 'choose') {
+    if (r.babuId === st.you) {
+      const option = (role) => `<button class="btn role-btn ${role}" data-action="choose" data-target="${role}"><span class="icon">${ROLE[role].icon}</span>Find ${ROLE[role].name}</button>`;
+      return `<p class="eyebrow">You're the Babu 👑 1200 points!</p><h2>Who should ${police} find?</h2>
+        <div class="choices">${option('chor')}${option('dakat')}</div>`;
+    }
+    if (r.policeId === st.you) return `<p class="eyebrow">You're the Police 👮</p><h2>Wait for the Babu's order${dots()}</h2><p>${babu} is deciding: Chor or Dakat?</p>${stop}`;
+    return `<h2>👑 ${babu} is the Babu</h2><p>Choosing who ${police} (Police) must find${dots()}</p>${stop}`;
+  }
+
+  if (st.phase === 'guess') {
+    const target = ROLE[r.target];
+    const suspects = st.players.filter((p) => p.id !== r.babuId && p.id !== r.policeId);
+    const head = `<p class="announce">Babu: "Find the <span class="${r.target}">${target.icon} ${target.name}</span>!"</p>`;
+    if (r.policeId === st.you) {
+      const pickBtn = (p) => `<button class="btn suspect${S.suspect === p.id ? ' on' : ''}" data-action="suspect" data-id="${p.id}">${esc(p.name)}</button>`;
+      const chosen = S.suspect && suspects.some((p) => p.id === S.suspect);
+      return `${head}<h2>Who is the ${target.name}? Tap a kid</h2>
+        <div class="choices">${suspects.map(pickBtn).join('')}</div>
+        <button class="btn primary big" data-action="accuse"${chosen ? '' : ' disabled'}>${chosen ? `Complete guess: ${nameOf(st, S.suspect)}` : 'Complete guess'}</button>
+        <p class="hint">Right: +900. Wrong: -900.</p>`;
+    }
+    const hunted = r.yourRole === r.target;
+    return `${head}<h2>👮 ${you(r.policeId)} is investigating${dots()}</h2>
+      <p>${hunted ? 'The Police is hunting you. Poker face! 😐' : `${esc(suspects.map((p) => (p.id === st.you ? 'You' : p.name)).join(' or '))}: who is the ${target.name}?`}</p>${stop}`;
+  }
+
+  // result
+  const res = resultText(st);
+  const me = st.players.find((p) => p.id === st.you);
+  const waiting = st.players.filter((p) => !p.ready).map((p) => esc(p.name));
+  const rows = st.players.map((p) => {
+    const pts = r.points[p.id];
+    return `<li><span class="ri">${ROLE[r.roles[p.id]].icon}</span>${p.id === st.you ? 'You' : esc(p.name)}<span class="delta${pts < 0 ? ' neg' : ''}">${pts > 0 ? '+' : ''}${pts}</span><b>${p.total}</b></li>`;
+  }).join('');
+  return `
+    <h2 class="${res.cls}">${res.head}</h2>
+    <p>${res.text}</p>
+    <ul class="mini-board">${rows}</ul>
+    <button class="btn big${me.ready ? '' : ' primary'}" data-action="ready" data-value="${!me.ready}">${me.ready ? 'Ready ✓ · tap to undo' : 'Next round ▶'}</button>
+    <p class="hint">${waiting.length ? `Waiting for ${waiting.join(', ')}` : ''}</p>
+    ${stop}`;
+}
+
 // ---------- actions ----------
 
 function readName() {
@@ -668,7 +945,7 @@ function once(el, msg) {
 const actions = {
   create() {
     const name = readName();
-    if (name) send({ type: 'create', name });
+    if (name) send({ type: 'create', name, mode: savedMode() });
   },
   join() {
     const name = readName();
@@ -683,6 +960,34 @@ const actions = {
   ready: (el) => send({ type: 'ready', value: el.dataset.value === 'true' }),
   stop: (el) => send({ type: 'stop', value: el.dataset.value === 'true' }),
   open: (el) => send({ type: 'open', value: el.checked }),
+  mode: (el) => send({ type: 'mode', value: el.dataset.value }),
+  homeMode(el) {
+    try { localStorage.setItem('cpdb.mode', el.dataset.value); } catch {}
+    for (const b of el.parentElement.querySelectorAll('[data-action="homeMode"]')) {
+      b.classList.toggle('on', b === el);
+      b.setAttribute('aria-pressed', b === el);
+    }
+  },
+  kid(el) {
+    const me = S.state.players.find((p) => p.id === S.state.you);
+    const value = Number(el.dataset.value);
+    send({ type: 'kid', value: me.kid === value ? null : value });
+  },
+  pick: (el) => pickChit(Number(el.dataset.chit)),
+  suspect(el) {
+    S.suspect = el.dataset.id;
+    render();
+  },
+  accuse: (el) => S.suspect && once(el, { type: 'guess', playerId: S.suspect }),
+  async fullscreen() {
+    try {
+      if (document.fullscreenElement) return await document.exitFullscreen();
+      await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+      await screen.orientation?.lock?.('landscape').catch(() => {});
+    } catch {
+      toast('Turn your phone sideways for the best view');
+    }
+  },
   leave() {
     const midGame = S.state && !['lobby', 'over'].includes(S.state.phase);
     if (midGame && !confirm('Leave this game? You can come back by joining the same room with the same name.')) return;

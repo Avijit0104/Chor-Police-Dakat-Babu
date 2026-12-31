@@ -11,6 +11,10 @@ CPDB (Chor Police Dakat Babu) is a 4-player chit game the owner designed to play
 
 It has to cost nothing to build, host and play.
 
+Since 2026-12-31 there are two game styles, picked when a room is created (and changeable by the host in the lobby):
+- **Normal**: the original game, exactly as before (HTML screens, chits dealt by the server).
+- **Animated** (default on the start screen): a 3D table in an old Bengali room. Each player picks one of the nine kids from the owner's Double Take game (Avijit, Titun, Vombol, Lullu, Bisu, Kanu, Munu, Suvo, Guddu, with their MakeHuman faces and hair). The four kids sit on chairs round the table. Each round a kid's hands mix the four folded chits, then everyone picks a chit one by one (tap a chit; it flies into your kid's hand and opens on screen for you). Babu and Police then open theirs for all to see; the Babu taps Find Chor / Find Dakat and shouts the order; the camera goes over the Police's shoulder, the Chor and Dakat fidget and look away, and the Police taps a suspect and presses **Complete guess**. Scoring, bots, rooms, stop votes and play again are the same as Normal.
+
 ## Game rules (as the owner specified them)
 
 - Exactly 4 players. Each round every player gets a random role (chit):
@@ -70,6 +74,15 @@ It has to cost nothing to build, host and play.
 - **Plain HTML/CSS/JS, no framework or build step.** The only dependency is `ws`. The page also loads the free "Fredoka" font from Google Fonts for headings and buttons; without a connection it falls back to the system font.
 - **Code lives on GitHub:** public repository `https://github.com/Avijit0104/Chor-Police-Dakat-Babu`, branch `main`. Commits use the identity `Avijit0104 <191544536+Avijit0104@users.noreply.github.com>` (GitHub's private email, set in this repo's git config only). Pushing signs in through Git Credential Manager in the browser; the GitHub CLI (`gh`) is not installed.
 
+## Animated mode (details)
+
+- Rules side (`game.js`): `room.mode` (`normal` default, `animated`), `player.kid` (0-8, index into `KIDS`, same order as `public/3d/js/shared/cast.js`). In Animated mode `newRound()` keeps the shuffled roles in `round.chits` (never sent) and goes to phase `pick`; `round.order` is the players rotated so a different player picks first each round; `round.picks` maps playerId → chit number. When all four have picked, phase `choose` as usual. Babu/Police stay `null` in views while picking; `yourRole` is only set once you've picked.
+- At start, people without a kid get a free one, and bots are named after their kid (or Bot N if a person already has that name).
+- Bot pauses (server.js and worker.mjs `BOT_PAUSE`): first pick of a round 4.7-5.6 s (the 3D shuffle takes 3.4 s, `SHUFFLE_S` in table.js), later picks 1.3-2.2 s. A person who doesn't pick within 25 s (`AUTOPICK_MS`) gets a random free chit. The bot timer is now keyed by move, so a pick made early doesn't hold up the next one.
+- Client: `public/3d/table.js` is the whole 3D scene (three.js, loaded with a dynamic `import()` only for Animated rooms, from the lobby on). It sits the kids procedurally (legs and spine bent after the animation runs, arms by two-bone IK towards hand targets, head look-at), builds chairs sized per kid, the room from canvas textures (red oxide floor, distemper walls, barred window, almirah, clock, calendar, hanging lamp), the chits, the camera director (wide / table / face of the Babu / over the Police's shoulder) and HTML name tags. Weak phones (touch with ≤4 cores or ≤3 GB) get no shadows, pixel ratio 1 and small textures; a phone that keeps dropping frames switches to that too. No WebGL or a failed load → the classic HTML screens (with an HTML pick screen).
+- `public/3d/js/`, `public/3d/vendor/`, `public/3d/models/` are copied from Double Take (`Avijit0104/double_take`, 2026-12-31, its HEAD f72a2df). If the kids change there, copy them again.
+- `app.js`: `#stage3d` canvas, `#tags3d` name tags and `#reveal3d` (your chit opening) sit outside `#app`; `body.anim` makes `#app` a see-through overlay with a top bar, a corner chit to peek (Chor/Dakat, or any role while picking) and one prompt card at the bottom. ⛶ asks for full screen and landscape.
+
 ## Files
 
 | File | Purpose |
@@ -79,8 +92,10 @@ It has to cost nothing to build, host and play.
 | `public/index.html` | Page shell, including the "Created by Avijit Bose" credit under `#app`, so it shows on every screen. |
 | `public/style.css` | All styles and animations. Dark theme, mobile-first, max width 480px. |
 | `public/app.js` | The whole client: connection, rendering, actions, peek, wake lock, install button. |
-| `public/manifest.webmanifest`, `public/sw.js` | Make it installable. The service worker is network-first with cache `cpdb-v1`; bump the name if caching changes. |
+| `public/manifest.webmanifest`, `public/sw.js` | Make it installable. The service worker is network-first with cache `cpdb-v2` (since the Animated mode); bump the name if caching changes. |
 | `public/icon-*.png` | App icons, generated by `scripts/make-icons.ps1` (Windows `System.Drawing`). |
+| `public/3d/table.js` | Animated mode's 3D table (see "Animated mode"). `public/3d/js`, `vendor`, `models` come from Double Take. |
+| `test/animated.js` | Animated mode on a real server (port 3998, `AUTOPICK_MS=400`): solo game with 3 bots for 2 rounds (kids, bot names, pick order rotating, secrecy, scoring), a 4-person room (kid clash, host-only mode, picking out of turn, taken chit, everyone keeps the chit they picked), autopick, and that Normal still deals as before. `npm test` runs it after `play.js`. |
 | `test/play.js` | Starts the server on port 3999 (with `BOT_DELAY_MS=20`) and has 4 scripted test players play 3 rounds. It checks scoring, secrecy of Chor/Dakat, error cases, reconnect, rejoin by name, tab takeover, stop vote, play again and leaving. Then it plays 4-round games with 1 person + 3 bots and 2 people + 2 bots (one person named "Bot 1"), checking bot names, scoring, that bots can't be taken over, people-only stop votes, bots leaving on play again, and room deletion. |
 | `render.yaml` | Render blueprint: free plan, `npm install`, `npm start`, health check `/healthz`. |
 | `worker.mjs` | Cloudflare version of `server.js`: Worker + `Game` Durable Object (see Decisions → Cloudflare). |
@@ -93,7 +108,7 @@ It has to cost nothing to build, host and play.
 
 ### Phases (in `game.js`)
 
-`lobby` → `choose` (Babu picks) → `guess` (Police picks) → `result` → `choose` of the next round … → `over`
+`lobby` → (`pick`, Animated mode only) → `choose` (Babu picks) → `guess` (Police picks) → `result` → `choose` of the next round … → `over`
 
 - `Room.viewFor(id)` builds what one player may see.
 - `round.roles`, `guessId`, `correct` and `points` are only included in `result` and `over`.
@@ -102,7 +117,10 @@ It has to cost nothing to build, host and play.
 ### Messages
 
 **Client → server:**
-- `create {name}`
+- `create {name, mode}` (`mode` "animated" or anything else for Normal)
+- `mode {value}` (host only, lobby only)
+- `kid {value}` (0-8 or null, lobby only, unique per room)
+- `pick {chit}` (0-3, Animated mode, in turn)
 - `join {code, name}`
 - `resume {code, token}`
 - `start`
@@ -124,9 +142,9 @@ It has to cost nothing to build, host and play.
 - `replaced` (the same seat was opened in another tab or phone; the newest one wins)
 
 **State shape:**
-- `{code, phase, you, hostId, open, players, round, history, standings}`
-- `players[i]`: `{id, name, bot, connected, total, ready, stopVote}`
-- `round`: `{number, babuId, policeId, yourRole, target}`, plus `roles`, `guessId`, `correct`, `points` after the round
+- `{code, phase, you, hostId, open, mode, players, round, history, standings}`
+- `players[i]`: `{id, name, bot, connected, total, ready, stopVote, kid}`
+- `round`: `{number, babuId, policeId, yourRole, target}`, plus `picks`, `order`, `pickTurn` in Animated mode, plus `roles`, `guessId`, `correct`, `points` after the round
 - `history[i]`: `{number, roles, points}`
 
 ### Server details
@@ -179,7 +197,7 @@ Needs Node.js 22 or newer; the tests use Node's built-in `WebSocket`. The dev PC
   - Windows marks that network as Public, but Windows Firewall's Public and Private profiles were off on this PC (checked 2026-10-24), so nothing should block phones. If the firewall is turned on, Node.js must be allowed for the network type in use. A router with "client isolation" (common on guest Wi-Fi) would also block phones.
 - `.claude/launch.json` lets the Claude desktop app start the server in its browser pane (configuration name `cpdb`).
 - `npm test`: run after any change to `game.js` or `server.js`, and update `test/play.js` when rules change.
-- Cloudflare version locally: `npx wrangler@4 dev --var BOT_DELAY_MS:20`, then in another terminal `TEST_URL=ws://127.0.0.1:8787/ws npm test` (PowerShell: `$env:TEST_URL='ws://127.0.0.1:8787/ws'; npm test`). Run this after any change to `game.js` or `worker.mjs`. Wrangler isn't a dependency in `package.json`, so Render's `npm install` stays small.
+- Cloudflare version locally: `npx wrangler@4 dev --var BOT_DELAY_MS:20 --var AUTOPICK_MS:400`, then in another terminal `TEST_URL=ws://127.0.0.1:8787/ws npm test` (PowerShell: `$env:TEST_URL='ws://127.0.0.1:8787/ws'; npm test`). Run this after any change to `game.js` or `worker.mjs`. Wrangler isn't a dependency in `package.json`, so Render's `npm install` stays small.
 - **Manual check:** open 4 browser tabs on different addresses (`localhost`, `127.0.0.1`, `[::1]` and the LAN IP). Each address has its own storage, so the tabs act like 4 separate phones.
 
 ## Status
@@ -220,3 +238,4 @@ As of 2026-10-24.
 - **2026-11-09:** README play link changed to `https://cpdb.avibose000.workers.dev/` (and the "server may take a minute to wake" sentence removed). Scoring changed: a caught Chor/Dakat gets -300/-600 and a Police who guesses wrong gets -900. Client shows negative deltas in red, and the result, hint and chit texts were reworded. `npm test` passes on Node (not rerun on `wrangler dev`). README screenshots not retaken yet; the result screenshot still shows the old "gets 0" wording.
 - **2026-11-10:** Chor chit changed from 300 to 400 at the owner's request (caught Chor now gets -400). Pushed the unpushed 2026-11-09 commit, so the README on GitHub now shows the Cloudflare link instead of Render. `npm test` passes on Node and on `wrangler dev`; deployed to Cloudflare. README screenshots retaken with the new scoring.
 - **2026-12-15:** Added "🌍 Let anyone join" for the Friend's Night hub: a host-only switch on the lobby's room-code card (off for every new room; others see a "🌍 Open to anyone" badge), client message `open {value}`, state field `open`. `/live` (Node and Cloudflare) now also returns `open: [{room, host, players, max}]` for waiting rooms with the switch on, a free seat and someone connected (max 8, newest first), built by `Room.listing()`. Checked with a scripted test of `game.js` and of the Durable Object with stubbed storage; `npm test` not run (no `node_modules`), README screenshots not retaken.
+- **2026-12-31:** Added the Animated mode (3D table with the Double Take kids; see "Animated mode"). New phase `pick`, messages `mode`, `kid`, `pick`, `create {mode}`, state fields `mode`, `kid`, `picks`, `order`, `pickTurn`; bot timer keyed by move; autopick after 25 s; service worker cache `cpdb-v2`. Normal mode unchanged. `npm test` (play.js + new animated.js) passes on Node and on `wrangler dev`; the 3D seating, reaching and camera were checked numerically in Node (no browser with WebGL here). Not tried on real phones yet. README screenshots not retaken (no headless Chrome in that session).

@@ -1,0 +1,15 @@
+MakeHuman system assets (skins, hair, eyebrows, clothes)
+Licence: CC0 1.0 Universal (public domain). Free for any use, including commercial; no credit needed.
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Official pack: https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html
+Licence page:  https://static.makehumancommunity.org/about/license.html
+File: makehuman_system_assets_cc0.zip, downloaded 2026-12-29
+SHA-256: b542127a8e25547c7c29c19f2d1d2adb9a664c80396ecd694095dbc8028a0107
+Only the official "makehuman_system" assets are here, no user-made community assets.
+
+Released as CC0 in September 2020 by the copyright holders:
+Data Collection AB (https://www.datacollection.se), Joel Palmius, Jonas Hauquier.
+
+Changed for Double Take (tools/mh/import_system_assets.py): textures made smaller and saved as WebP, material files
+point to the .webp names, previews left out, and the skins' chest-to-thigh area painted over with plain skin.
