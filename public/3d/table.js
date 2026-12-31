@@ -860,10 +860,11 @@ function direct(dt, st, suspects) {
   const r = st.round;
   const meSeat = P.get(me);
   const far = camera.aspect < 1 ? Math.pow(1 / camera.aspect, 0.75) : 1; // a tall phone screen needs the camera further back
-  const face = (s, dist = 0.95) => {
+  // close on one kid's face; the camera stays in front of the kid across the table, never inside their head
+  const face = (s, dist = 0.82) => {
     s.kid.headWorld(_a);
     wantAt.copy(_a).addScaledVector(UP, -0.06);
-    wantPos.copy(_a).addScaledVector(s.fwd, dist * far).addScaledVector(UP, 0.12).addScaledVector(s.right, 0.12);
+    wantPos.copy(_a).addScaledVector(s.fwd, dist).addScaledVector(UP, 0.12 + 0.12 * (far - 1)).addScaledVector(s.right, 0.1);
   };
   let shot = view.shot;
   if (shot === 'babu' && !P.get(r.babuId)) shot = 'wide';
@@ -905,10 +906,14 @@ function direct(dt, st, suspects) {
     a.kid.headWorld(_a); b.kid.headWorld(_b);
     const mid = _c.addVectors(_a, _b).multiplyScalar(0.5);
     wantAt.copy(mid).addScaledVector(UP, -0.2);
-    // high over the Police's shoulder, looking down at the two suspects (the Police's head stays low in the picture)
+    // over the Police's shoulder, back far enough that both suspects fit across the screen, even on an upright phone
     police.kid.headWorld(_d);
     const dir = V().subVectors(mid, _d).setY(0).normalize();
-    wantPos.copy(_d).addScaledVector(dir, -0.5 * far).addScaledVector(UP, 0.58 * far).addScaledVector(V().crossVectors(dir, UP), 0.12);
+    const halfW = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect;
+    const d = Math.max(1.35, (0.5 * _a.distanceTo(_b) + 0.38) / halfW + 0.15);
+    const up = Math.min(2.4 - mid.y, 0.42 * d);
+    const back = Math.sqrt(Math.max(0, d * d - up * up));
+    wantPos.copy(mid).addScaledVector(dir, -back).addScaledVector(UP, up).addScaledVector(V().crossVectors(dir, UP), 0.1);
   } else {
     wantAt.set(0, TH + 0.05, 0).addScaledVector(meSeat.fwd, 0.12);
     wantPos.copy(meSeat.pos).multiplyScalar(1.8 * far).setY(2.25 * far);
