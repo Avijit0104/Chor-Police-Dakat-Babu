@@ -103,9 +103,9 @@ function checkResult(st) {
 }
 
 async function solo() {
-  const me = await new Player('Rana').open();
+  const me = await new Player('Koli').open();
   me.check = secrecy;
-  me.send({ type: 'create', name: 'Rana', mode: 'animated' });
+  me.send({ type: 'create', name: 'Koli', mode: 'animated' });
   await me.until((s) => s?.phase === 'lobby' && s.mode === 'animated', 'an animated lobby');
   me.send({ type: 'kid', value: 5 });
   await me.until((s) => s.players[0].kid === 5, 'picking Kanu');
@@ -136,10 +136,10 @@ async function solo() {
 }
 
 async function room() {
-  const host = await new Player('Ana').open();
-  host.send({ type: 'create', name: 'Ana', mode: 'animated' });
+  const host = await new Player('Priyanka').open();
+  host.send({ type: 'create', name: 'Priyanka', mode: 'animated' });
   await host.until((s) => s?.phase === 'lobby', 'lobby');
-  const others = await Promise.all(['Bo', 'Cy', 'Di'].map((n) => new Player(n).open()));
+  const others = await Promise.all(['Munu', 'Suvo', 'Bisu'].map((n) => new Player(n).open()));
   for (const p of others) {
     p.send({ type: 'join', code: host.code, name: p.name });
     await p.until((s) => s?.phase === 'lobby', `${p.name} in the lobby`);
@@ -162,7 +162,7 @@ async function room() {
   others[0].send({ type: 'pick', chit: 0 });
   await others[0].error('Wait for your turn');
   host.send({ type: 'pick', chit: 2 });
-  await others[0].until((s) => s.round.pickTurn === s.you, "Bo's turn");
+  await others[0].until((s) => s.round.pickTurn === s.you, "Munu's turn");
   others[0].send({ type: 'pick', chit: 2 });
   await others[0].error('taken');
   others[0].send({ type: 'pick', chit: 0 });
@@ -182,8 +182,8 @@ async function room() {
 }
 
 async function autopick() {
-  const me = await new Player('Sleepy').open();
-  me.send({ type: 'create', name: 'Sleepy', mode: 'animated' });
+  const me = await new Player('Titun').open();
+  me.send({ type: 'create', name: 'Titun', mode: 'animated' });
   await me.until((s) => s?.phase === 'lobby', 'lobby');
   me.send({ type: 'start' });
   await me.until((s) => s.phase === 'pick' && s.round.pickTurn === s.you, 'my turn');
@@ -194,8 +194,8 @@ async function autopick() {
 }
 
 async function normalStillWorks() {
-  const me = await new Player('Old').open();
-  me.send({ type: 'create', name: 'Old', mode: 'animated' });
+  const me = await new Player('Lullu').open();
+  me.send({ type: 'create', name: 'Lullu', mode: 'animated' });
   await me.until((s) => s?.phase === 'lobby', 'lobby');
   me.send({ type: 'mode', value: 'normal' });
   await me.until((s) => s.mode === 'normal', 'normal mode');
@@ -204,8 +204,8 @@ async function normalStillWorks() {
   assert.equal(me.state.round.picks, undefined);
   assert.ok(me.state.round.yourRole);
   me.close();
-  const plain = await new Player('Plain').open();
-  plain.send({ type: 'create', name: 'Plain' });
+  const plain = await new Player('Vombol').open();
+  plain.send({ type: 'create', name: 'Vombol' });
   await plain.until((s) => s?.phase === 'lobby' && s.mode === 'normal', 'a room with no mode is Normal');
   plain.close();
   console.log('✓ Normal mode is unchanged (switching back, and rooms created without a mode)');
@@ -213,16 +213,16 @@ async function normalStillWorks() {
 
 // Match length: host-only, Animated-only, 5/10/15 or 0 (till everyone votes to stop); the match ends after N rounds.
 async function matchLength() {
-  const host = await new Player('Host').open();
-  host.send({ type: 'create', name: 'Host', mode: 'animated' });
+  const host = await new Player('Kanu').open();
+  host.send({ type: 'create', name: 'Kanu', mode: 'animated' });
   await host.until((s) => s?.phase === 'lobby', 'lobby');
   assert.equal(host.state.rounds, 0);
   host.send({ type: 'rounds', value: 7 });
   await host.error('Pick 5, 10 or 15');
   host.send({ type: 'rounds', value: 5 });
   await host.until((s) => s.rounds === 5, 'rounds set to 5');
-  const guest = await new Player('Guest').open();
-  guest.send({ type: 'join', code: host.code, name: 'Guest' });
+  const guest = await new Player('Guddu').open();
+  guest.send({ type: 'join', code: host.code, name: 'Guddu' });
   await guest.until((s) => s?.phase === 'lobby', 'guest in lobby');
   guest.send({ type: 'rounds', value: 10 });
   await guest.until((_, me) => me.errors.length > 0, 'guest refused');

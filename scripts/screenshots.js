@@ -1,7 +1,7 @@
 'use strict';
 
 // Takes the README screenshots: starts the server on a spare port, plays a game
-// in headless Chrome at phone size (Avijit, plus Rahul over a plain WebSocket and
+// in headless Chrome at phone size (Avijit, plus Munu over a plain WebSocket and
 // two bots) and saves each screen to docs/screenshots/.
 // Run with: node scripts/screenshots.js   (needs Chrome; set CHROME to its path if it isn't found)
 
@@ -93,20 +93,20 @@ async function shot(name, settle = 900) {
   console.log(`saved ${name}.png`);
 }
 
-// ---------- a second person, "Rahul", who plays over a plain WebSocket ----------
+// ---------- a second person, "Munu", who plays over a plain WebSocket ----------
 
 function rahul(code) {
   const ws = new WebSocket(`ws://127.0.0.1:${PORT}/ws`);
   const send = (m) => ws.send(JSON.stringify(m));
   let done = null;
-  ws.onopen = () => send({ type: 'join', code, name: 'Rahul' });
+  ws.onopen = () => send({ type: 'join', code, name: 'Munu' });
   ws.onmessage = (e) => {
     const msg = JSON.parse(e.data);
     if (msg.type !== 'state') return;
     const { phase, round: r, you, players } = msg.state;
     const key = `${phase}:${r?.number}`;
     if (key === done) return;
-    // Rahul takes his time, so each screen stays up long enough to capture.
+    // Munu takes their time, so each screen stays up long enough to capture.
     if (phase === 'choose' && r.babuId === you) {
       done = key;
       setTimeout(() => send({ type: 'choose', target: Math.random() < 0.5 ? 'chor' : 'dakat' }), 2500);
@@ -135,7 +135,7 @@ async function main() {
   await click('[data-action=create]');
   await waitFor(`S.state?.phase === 'lobby'`, 'lobby');
   const friend = rahul(await js('S.state.code'));
-  await waitFor(`S.state.players.length === 2`, 'Rahul in the lobby');
+  await waitFor(`S.state.players.length === 2`, 'Munu in the lobby');
   await shot('2-lobby');
 
   // Hold the shuffle screen still for a moment so it can be captured.
@@ -158,7 +158,7 @@ async function main() {
       await waitFor(`document.querySelector('[data-action=guess]')`, 'guess buttons');
       await click('[data-action=guess]');
     } else if (await js(`S.state.phase === 'guess'`)) {
-      // A bot or Rahul is the Police: this is what everyone else watches.
+      // A bot or Munu is the Police: this is what everyone else watches.
       await waitFor(`document.querySelector('.magnifier')`, 'investigating screen');
       if (need.delete('investigating')) await shot('5-investigating', 700);
       if ((role === 'chor' || role === 'dakat') && need.delete('chit')) {

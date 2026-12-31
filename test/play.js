@@ -140,13 +140,13 @@ async function playRound(bots, number, target, correct, totals, beforeGuess) {
 }
 
 async function main() {
-  const names = ['Asha', 'Bilal', 'Chitra', 'Dev'];
+  const names = ['Kanu', 'Titun', 'Lullu', 'Koli'];
   const bots = await Promise.all(names.map((n) => new Bot(n).open()));
   const [a, b] = bots;
 
   // ----- lobby -----
   await a.expectError({ type: 'create', name: '   ' }, /name/);
-  a.send({ type: 'create', name: 'Asha' });
+  a.send({ type: 'create', name: 'Kanu' });
   await a.until((x) => x.state?.phase === 'lobby', 'lobby');
   const code = a.code;
   assert.match(code, /^[A-HJ-NP-Z]{4}$/);
@@ -157,10 +157,10 @@ async function main() {
   await a.until((x) => x.state.players.length === 4, '4 players');
   assert.equal(a.state.hostId, a.id);
 
-  const stranger = await new Bot('Esha').open();
-  await stranger.expectError({ type: 'join', code, name: 'Esha' }, /4 players/);
-  await stranger.expectError({ type: 'join', code, name: 'asha' }, /already here/);
-  await stranger.expectError({ type: 'join', code: 'QQQQ', name: 'Esha' }, /No room/);
+  const stranger = await new Bot('Vombol').open();
+  await stranger.expectError({ type: 'join', code, name: 'Vombol' }, /4 players/);
+  await stranger.expectError({ type: 'join', code, name: 'kanu' }, /already here/);
+  await stranger.expectError({ type: 'join', code: 'QQQQ', name: 'Vombol' }, /No room/);
   await stranger.expectError({ type: 'start' }, /not in a room/);
   await b.expectError({ type: 'start' }, /Only the host/);
 
@@ -242,14 +242,14 @@ async function main() {
   guest.send({ type: 'leave' });
   await guest.until((x) => x.events.includes('left'), 'left');
   await host.until((x) => x.state.players.length === 3, 'seat freed');
-  stranger.send({ type: 'join', code, name: 'Esha' });
+  stranger.send({ type: 'join', code, name: 'Vombol' });
   await stranger.until((x) => x.state?.phase === 'lobby', 'new player joined');
 
   console.log(`4 players: ${standings.map((s) => `${s.name} ${s.total}`).join(', ')}`);
 
   // ----- fewer than 4 people: bots fill the empty seats -----
-  await botGame(['Ira']);
-  await botGame(['Bot 1', 'Kabir']); // a person called "Bot 1" pushes the bots to Bot 2 and Bot 3
+  await botGame(['Priyanka']);
+  await botGame(['Bot 1', 'Guddu']); // a person called "Bot 1" pushes the bots to Bot 2 and Bot 3
   console.log('All checks passed.');
 }
 
@@ -289,7 +289,7 @@ async function botGame(names) {
   assert.equal(host.state.hostId, host.id, 'a bot never becomes host');
 
   // A bot's seat can't be taken by joining with its name.
-  const stranger = await new Bot('Esha').open();
+  const stranger = await new Bot('Vombol').open();
   await stranger.expectError({ type: 'join', code: host.code, name: botNames[0].toUpperCase() }, /already here/);
   stranger.ws.close();
 
@@ -325,8 +325,8 @@ async function botGame(names) {
   // Once every person has left, the room is gone.
   for (const p of people) p.send({ type: 'leave' });
   await all(people, (x) => x.events.includes('left'), 'everyone left');
-  const late = await new Bot('Late').open();
-  await late.expectError({ type: 'join', code: host.code, name: 'Late' }, /No room/);
+  const late = await new Bot('Avi').open();
+  await late.expectError({ type: 'join', code: host.code, name: 'Avi' }, /No room/);
   for (const p of [...people, late]) p.ws.close();
   console.log(`${names.join(' + ')} + ${botNames.join(' + ')}: ${rounds} rounds ok`);
 }
