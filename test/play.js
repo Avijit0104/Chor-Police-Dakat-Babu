@@ -7,7 +7,7 @@
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
-const { POINTS } = require('../game');
+const { POINTS, BOT_NAMES } = require('../game');
 
 const PORT = 3999;
 // TEST_URL runs the same checks against a server that's already running, e.g. the Cloudflare version:
@@ -249,7 +249,7 @@ async function main() {
 
   // ----- fewer than 4 people: bots fill the empty seats -----
   await botGame(['Priyanka']);
-  await botGame(['Bot 1', 'Guddu']); // a person called "Bot 1" pushes the bots to Bot 2 and Bot 3
+  await botGame(['Kanu', 'Guddu']); // people's names are never given to a bot
   console.log('All checks passed.');
 }
 
@@ -282,9 +282,11 @@ async function botGame(names) {
 
   const players = host.state.players;
   const taken = names.map((n) => n.toLowerCase());
-  const botNames = ['Bot 1', 'Bot 2', 'Bot 3', 'Bot 4'].filter((n) => !taken.includes(n.toLowerCase())).slice(0, 4 - names.length);
+  const botNames = players.filter((p) => p.bot).map((p) => p.name);
   assert.equal(players.length, 4);
-  assert.deepEqual(players.filter((p) => p.bot).map((p) => p.name), botNames, 'empty seats get bots');
+  assert.equal(botNames.length, 4 - names.length, 'empty seats get bots');
+  assert.ok(botNames.every((n) => BOT_NAMES.includes(n) && !taken.includes(n.toLowerCase())), `bots get friends' names: ${botNames}`);
+  assert.equal(new Set(botNames).size, botNames.length, 'bot names differ');
   assert.ok(players.every((p) => p.connected));
   assert.equal(host.state.hostId, host.id, 'a bot never becomes host');
 

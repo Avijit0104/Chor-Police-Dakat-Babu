@@ -11,6 +11,8 @@ const SEATS = 4;
 const NAME_MAX = 16;
 // The Animated mode's nine kids (the same kids as in Double Take, in public/3d/js/shared/cast.js's order).
 const KIDS = ['Avijit', 'Titun', 'Vombol', 'Lullu', 'Bisu', 'Kanu', 'Munu', 'Suvo', 'Guddu'];
+// Bot names: only the owner's friends and family (their rule). Avijit is the owner, so last.
+const BOT_NAMES = ['Kanu', 'Vombol', 'Titun', 'Lullu', 'Koli', 'Bisu', 'Guddu', 'Munu', 'Suvo', 'Priyanka', 'Avijit'];
 const MODES = ['normal', 'animated'];
 
 // An error whose message is safe to show to the player.
@@ -102,9 +104,9 @@ class Room {
     return player;
   }
 
-  // Empty seats get Bot 1, Bot 2, ... skipping any name a player already has. In Animated mode every seat
-  // also gets a kid: people who didn't pick one get a free one, and bots are named after their kid when that
-  // name is free.
+  // Empty seats get bots named after the owner's friends (BOT_NAMES, picked at random), skipping any name a
+  // player already has. In Animated mode every seat also gets a kid: people who didn't pick one get a free
+  // one, and bots are named after their kid when that name is free.
   fillWithBots() {
     const animated = this.mode === 'animated';
     if (animated) for (const p of this.players) if (p.kid == null) p.kid = this.freeKid();
@@ -112,7 +114,9 @@ class Room {
       const kid = animated ? this.freeKid() : null;
       let name = kid == null ? null : KIDS[kid];
       if (!name || this.players.some((p) => p.name.toLowerCase() === name.toLowerCase())) {
-        do name = `Bot ${n++}`; while (this.players.some((p) => p.name.toLowerCase() === name.toLowerCase()));
+        const free = BOT_NAMES.filter((b) => !this.players.some((p) => p.name.toLowerCase() === b.toLowerCase()));
+        if (free.length) name = free[crypto.randomInt(free.length)];
+        else do name = `Bot ${n++}`; while (this.players.some((p) => p.name.toLowerCase() === name.toLowerCase()));
       }
       this.addSeat(name, true).kid = kid;
     }
@@ -390,4 +394,4 @@ class Room {
   }
 }
 
-module.exports = { Room, GameError, POINTS, SEATS, KIDS };
+module.exports = { Room, GameError, POINTS, SEATS, KIDS, BOT_NAMES };

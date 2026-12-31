@@ -62,7 +62,7 @@ The host can tap **Play again** to start a new game with the same room.
 
 ## Playing with bots
 
-- With 1, 2 or 3 people, bots called **Bot 1**, **Bot 2** and **Bot 3** 🤖 fill the empty seats.
+- With 1, 2 or 3 people, bots 🤖 named after friends (Kanu, Vombol, Titun, Lullu, Koli, Bisu, Guddu, Munu, Suvo, Priyanka or Avijit) fill the empty seats. In Animated mode a bot takes its kid's name.
 - Bots get chits and points like everyone else, and they can win.
 - A bot Babu or bot Police picks at random after a short pause, so bots never cheat.
 - Bots are always ready for the next round and never vote, so the people decide when the game ends.
