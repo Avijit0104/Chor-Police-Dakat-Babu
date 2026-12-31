@@ -801,19 +801,33 @@ function perf(dt) {
 
 // ------------------------------------------------------------------------------------------------ portraits
 // Little pictures of the nine kids for the lobby's kid picker (data: URLs).
-let pics = null;
+let pics = null, picsWait = null;
+// Each picture waits until that kid's face, clothes and hair pictures have loaded; drawn too early they come out black.
+const ready = (t) => !t || !t.isTexture || (t.image && (t.image.complete !== false) && (t.image.width || t.image.videoWidth || t.image.data));
 export function portraits() {
-  if (pics) return pics;
+  if (pics) return Promise.resolve(pics);
+  if (picsWait) return picsWait;
+  const kids = CAST.map((c, i) => new Kid(i, { night: false, outline: false }));
+  const texOf = (k) => [...Object.values(k.mat.userData.u).map((v) => v && v.value), k.hairMat && k.hairMat.map].filter((t) => t && t.isTexture);
+  picsWait = new Promise((done) => {
+    const t0 = performance.now();
+    const tick = () => {
+      if (kids.every((k) => texOf(k).every(ready)) || performance.now() - t0 > 12000) done(draw(kids));
+      else setTimeout(tick, 150);
+    };
+    tick();
+  });
+  return picsWait;
+}
+function draw(kids) {
   const sc = new THREE.Scene();
   sc.add(new THREE.HemisphereLight(0xfff4e0, 0x6a4a30, 1.6));
   const key = new THREE.DirectionalLight(0xffffff, 1.6); key.position.set(0.6, 1, 1.4); sc.add(key);
   const cam = new THREE.PerspectiveCamera(30, 1, 0.05, 10);
   const size = 160;
-  const wasTarget = R.getRenderTarget?.();
   R.setPixelRatio(1); R.setSize(size, size, false);
-  const bg = scene.background; sc.background = new THREE.Color(0x2a2236);
-  pics = CAST.map((c, i) => {
-    const k = new Kid(i, { night: false, outline: false });
+  sc.background = new THREE.Color(0x2a2236);
+  pics = kids.map((k, i) => {
     k.update(0.01, { speed: 0, t: i });
     k.shadow.visible = false;
     sc.add(k.group);
@@ -825,9 +839,7 @@ export function portraits() {
     sc.remove(k.group); k.dispose();
     return url;
   });
-  scene.background = bg;
   R.setPixelRatio(Q.ratio); resize();
-  void wasTarget;
   return pics;
 }
 

@@ -729,12 +729,13 @@ function load3D() {
       S.t3State = 'ready';
       render();
       // the kids' pictures for the lobby, once their textures have had time to load
-      setTimeout(() => {
-        try {
-          S.pics = m.portraits();
-        } catch {}
-        render();
-      }, 2500);
+      Promise.resolve()
+        .then(() => m.portraits())
+        .then((p) => {
+          S.pics = p;
+          render();
+        })
+        .catch(() => {});
     })
     .catch((err) => {
       console.error(err);
