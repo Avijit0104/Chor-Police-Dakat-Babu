@@ -922,7 +922,7 @@ function direct(dt, st, suspects) {
   if (fixture) {
     _a.subVectors(camAt, camPos); const len = _a.length(); _a.divideScalar(len);
     _b.set(0, 1.6, 0).sub(camPos); const t = THREE.MathUtils.clamp(_b.dot(_a), 0, len);
-    fixture.visible = shot !== 'podium' && _b.addScaledVector(_a, -t).length() > 0.42;
+    fixture.visible = shot !== 'podium' && camPos.y < 1.45 && _b.addScaledVector(_a, -t).length() > 0.42;
   }
 }
 
