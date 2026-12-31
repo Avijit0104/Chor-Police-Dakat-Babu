@@ -709,10 +709,10 @@ function direct(dt, st, suspects) {
   if (shot === 'suspects' && suspects.length !== 2) shot = 'wide';
   if (shot === 'table') {
     // high behind your own kid, so your kid's head never hides the table
-    if (shuffling() || st.phase !== 'pick') { wantAt.set(0, TH, 0); wantPos.copy(meSeat.pos).multiplyScalar(1.25 * far).setY(1.45 * far); }
+    if (shuffling() || st.phase !== 'pick') { wantAt.set(0, TH, 0); wantPos.copy(meSeat.pos).multiplyScalar(1.05 * far).setY(1.95 * far); }
     else {
       const picker = P.get(r.pickTurn);
-      if (!picker || picker.id === me) { wantAt.set(0, TH, 0).addScaledVector(meSeat.fwd, 0.04); wantPos.copy(meSeat.pos).multiplyScalar(0.95 * far).setY(1.3 * far); }
+      if (!picker || picker.id === me) { wantAt.set(0, TH, 0).addScaledVector(meSeat.fwd, 0.04); wantPos.copy(meSeat.pos).multiplyScalar(0.62 * far).setY(1.6 * far); }
       else { // watch the picker reach for a chit
         picker.kid.headWorld(_a);
         wantAt.lerpVectors(_a, _b.set(0, TH, 0), 0.55);
@@ -732,7 +732,7 @@ function direct(dt, st, suspects) {
     wantPos.copy(_d).addScaledVector(dir, -0.55 * far).addScaledVector(UP, 0.22 * far).addScaledVector(V().crossVectors(dir, UP), 0.18);
   } else {
     wantAt.set(0, TH + 0.05, 0).addScaledVector(meSeat.fwd, 0.12);
-    wantPos.copy(meSeat.pos).multiplyScalar(1.9 * far).setY(1.7 * far);
+    wantPos.copy(meSeat.pos).multiplyScalar(1.8 * far).setY(2.25 * far);
   }
   const k = 1 - Math.exp(-dt * 2.6);
   camPos.lerp(wantPos, k); camAt.lerp(wantAt, k);
