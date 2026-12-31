@@ -211,12 +211,53 @@ async function normalStillWorks() {
   console.log('✓ Normal mode is unchanged (switching back, and rooms created without a mode)');
 }
 
+// Match length: host-only, Animated-only, 5/10/15 or 0 (till everyone votes to stop); the match ends after N rounds.
+async function matchLength() {
+  const host = await new Player('Host').open();
+  host.send({ type: 'create', name: 'Host', mode: 'animated' });
+  await host.until((s) => s?.phase === 'lobby', 'lobby');
+  assert.equal(host.state.rounds, 0);
+  host.send({ type: 'rounds', value: 7 });
+  await host.error('Pick 5, 10 or 15');
+  host.send({ type: 'rounds', value: 5 });
+  await host.until((s) => s.rounds === 5, 'rounds set to 5');
+  const guest = await new Player('Guest').open();
+  guest.send({ type: 'join', code: host.code, name: 'Guest' });
+  await guest.until((s) => s?.phase === 'lobby', 'guest in lobby');
+  guest.send({ type: 'rounds', value: 10 });
+  await guest.until((_, me) => me.errors.length > 0, 'guest refused');
+  assert.equal(guest.state.rounds, 5);
+  host.send({ type: 'mode', value: 'normal' });
+  await host.until((s) => s.mode === 'normal' && s.rounds === 0, 'normal resets the match length');
+  host.send({ type: 'rounds', value: 5 });
+  await host.error('for the Animated mode');
+  host.send({ type: 'mode', value: 'animated' });
+  host.send({ type: 'rounds', value: 5 });
+  await host.until((s) => s.mode === 'animated' && s.rounds === 5, 'back to 5 rounds');
+  guest.send({ type: 'leave' });
+  await host.until((s) => s.players.length === 1, 'guest gone');
+  guest.close();
+  for (const p of [host]) p.autoplay();
+  host.send({ type: 'start' });
+  // play rounds; after round 5 the match is over by itself
+  for (let n = 1; n <= 5; n++) {
+    await host.until((s) => s.phase === 'result' && s.round.number === n, `round ${n} result`, WAIT * 3);
+    host.send({ type: 'ready', value: true });
+  }
+  await host.until((s) => s.phase === 'over', 'the match ends after 5 rounds', WAIT * 2);
+  assert.equal(host.state.history.length, 5);
+  assert.ok(host.state.standings.length === 4);
+  host.close();
+  console.log('✓ Match length: host-only, Animated-only, ends by itself after 5 rounds');
+}
+
 async function run(stop) {
   try {
     await solo();
     await room();
     await autopick();
     await normalStillWorks();
+    await matchLength();
     console.log('Animated checks passed.');
     stop?.();
     process.exit(0);

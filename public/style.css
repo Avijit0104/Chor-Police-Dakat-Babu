@@ -943,3 +943,19 @@ body.anim #app .screen { pointer-events: auto; max-width: 480px; margin: 0 auto;
   .anim-hud .prompt .btn.big { min-height: 44px; font-size: 16px; }
   .corner-chit { width: 130px; }
 }
+.rounds-pick { margin-top: 12px; }
+.rounds-pick .btn { min-width: 64px; }
+
+/* Animated mode: points flying from each kid into the scoreboard */
+.mini-board li.pending .delta { opacity: 0; }
+.mini-board li.pop { animation: row-pop 0.45s ease-out; }
+@keyframes row-pop { 0% { transform: scale(1); } 40% { transform: scale(1.06); background: rgba(255, 255, 255, 0.12); } 100% { transform: scale(1); } }
+.fly-pts { position: fixed; left: 0; top: 0; z-index: 60; pointer-events: none; font-family: 'Fredoka', system-ui, sans-serif; font-weight: 700; font-size: 1.5rem; color: #5ee08a; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.7); white-space: nowrap; }
+.fly-pts.neg { color: #ff6b70; }
+/* the Police's thinking countdown */
+.countdown { display: inline-block; min-width: 2.2em; margin-right: 8px; padding: 2px 8px; border-radius: 999px; background: rgba(79, 140, 255, 0.25); border: 1px solid rgba(79, 140, 255, 0.6); font-weight: 700; font-variant-numeric: tabular-nums; }
+.countdown.hurry { background: rgba(255, 92, 99, 0.3); border-color: #ff5c63; animation: tick 1s steps(1) infinite; }
+.countdown.up { background: #ff5c63; color: #fff; border-color: #ff5c63; }
+@keyframes tick { 50% { transform: scale(1.12); } }
+.podium-board li.me { outline: 1px solid rgba(246, 185, 59, 0.6); border-radius: 8px; }
+@media (prefers-reduced-motion: reduce) { .countdown.hurry, .mini-board li.pop { animation: none; } }

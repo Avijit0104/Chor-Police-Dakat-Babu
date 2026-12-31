@@ -154,6 +154,7 @@ function handle(ws, msg) {
     case 'open': room.setOpen(me, msg.value); break;
     case 'mode': room.setMode(me, msg.value); break;
     case 'kid': room.setKid(me, msg.value); break;
+    case 'rounds': room.setRounds(me, msg.value); break;
     case 'pick': room.pick(me, msg.chit); break;
     case 'leave':
       room.leave(me);

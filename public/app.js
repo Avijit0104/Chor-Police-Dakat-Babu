@@ -12,7 +12,8 @@ const SHUFFLE_MS = 800;
 
 // Animated mode's kids, in the server's order (game.js KIDS, public/3d/js/shared/cast.js).
 const KIDS = ['Avijit', 'Titun', 'Vombol', 'Lullu', 'Bisu', 'Kanu', 'Munu', 'Suvo', 'Guddu'];
-const ANIM_PHASES = ['pick', 'choose', 'guess', 'result'];
+const ANIM_PHASES = ['pick', 'choose', 'guess', 'result', 'over'];
+const GUESS_S = 15; // Animated mode: the Police's thinking time on screen (a countdown for the fun of it; nothing happens at 0)
 const stage3d = document.getElementById('stage3d');
 const tags3d = document.getElementById('tags3d');
 const revealBox = document.getElementById('reveal3d');
@@ -213,10 +214,11 @@ function render() {
     if (live) S.t3.update(st, { suspect: S.suspect });
   }
   if (!live && !revealBox.hidden) revealBox.hidden = true;
+  if (live && st.phase === 'result') flyPointsSoon(st);
   if (S.replaced) show('replaced', replacedScreen);
   else if (!st) S.session ? show('loading', loadingScreen) : showHome();
   else if (st.phase === 'lobby') show('lobby', () => lobbyScreen(st), `lobby:${st.code}`);
-  else if (st.phase === 'over') show('over', () => overScreen(st), `over:${st.code}:${st.history.length}`);
+  else if (st.phase === 'over' && !live) show('over', () => overScreen(st), `over:${st.code}:${st.history.length}`);
   else if (anim) live ? show('anim', () => animScreen(st), `anim:${st.phase}:${st.round.number}`) : show('anim-load', () => tableLoading(st));
   else if (st.phase === 'choose' && Date.now() < S.shuffleUntil) show('shuffle', () => shuffleScreen(st), `shuffle:${st.round.number}`);
   else show('game', () => gameScreen(st), `${st.phase}:${st.round.number}`);
@@ -715,6 +717,8 @@ function load3D() {
     .then(async (m) => {
       await m.init(stage3d, tags3d, {
         onChit: (i) => pickChit(i),
+        // tapping your own chit on the table shows it again
+        onPeek: () => S.state?.round?.yourRole && showReveal(S.state.round.yourRole, 2200),
         onSuspect: (id) => {
           S.suspect = id;
           render();
@@ -759,14 +763,14 @@ function animatedEvents(old, st) {
 }
 
 // A big paper chit unfolds in the middle of the screen with your role on it, then goes away.
-function showReveal(role) {
+function showReveal(role, ms = 1300) {
   if (!document.body.classList.contains('anim')) return;
   const r = ROLE[role];
   const note = role === 'babu' ? '1200 points are yours!' : role === 'police' ? 'Wait for the Babu, then find the thief' : 'Keep it secret! 🤫';
   revealBox.innerHTML = `<div class="reveal-chit ${role}"><span class="icon">${r.icon}</span><b>${r.name}</b><small>${r.points} points</small><p>${note}</p></div>`;
   revealBox.hidden = false;
   clearTimeout(showReveal.timer);
-  showReveal.timer = setTimeout(() => (revealBox.hidden = true), 2700);
+  showReveal.timer = setTimeout(() => (revealBox.hidden = true), ms);
 }
 revealBox.addEventListener('click', () => (revealBox.hidden = true));
 
@@ -786,14 +790,22 @@ function pickChit(i) {
   send({ type: 'pick', chit: i });
 }
 
+const roundsLabel = (n) => (n ? `${n} rounds` : 'Till we vote');
 function modeSwitch(st, isHost) {
   const mode = st.mode === 'animated' ? 'animated' : 'normal';
-  if (!isHost) return `<p class="hint mode-note">Game style: <b>${MODE_LABEL[mode]}</b></p>`;
+  const rounds = st.rounds || 0;
+  if (!isHost) return `<p class="hint mode-note">Game style: <b>${MODE_LABEL[mode]}</b>${mode === 'animated' ? ` · Match: <b>${roundsLabel(rounds)}</b>` : ''}</p>`;
+  // Animated mode: the match lasts 5, 10 or 15 rounds, or until everyone votes to stop
+  const length = mode !== 'animated' ? '' : `
+    <div class="mode-pick rounds-pick" role="group" aria-label="Match length">
+      <span class="eyebrow">Match length</span>
+      ${[5, 10, 15, 0].map((n) => `<button class="btn small${rounds === n ? ' on' : ''}" data-action="rounds" data-value="${n}" aria-pressed="${rounds === n}">${n || 'Till we vote'}</button>`).join('')}
+    </div>`;
   return `
     <div class="mode-pick" role="group" aria-label="Game style">
       <span class="eyebrow">Game style</span>
       ${['animated', 'normal'].map((m) => `<button class="btn small${mode === m ? ' on' : ''}" data-action="mode" data-value="${m}" aria-pressed="${mode === m}">${MODE_LABEL[m]}</button>`).join('')}
-    </div>`;
+    </div>${length}`;
 }
 
 function kidFace(i) {
@@ -840,12 +852,13 @@ function animScreen(st) {
   const r = st.round;
   const turn = (st.phase === 'pick' && r.pickTurn === st.you && !S.t3.shuffling()) || (st.phase === 'choose' && r.babuId === st.you) || (st.phase === 'guess' && r.policeId === st.you);
   const mood = st.phase === 'result' ? (r.correct ? ' caught' : ' missed') : '';
-  const corner = st.phase === 'result' ? '' : myChit(st);
+  const corner = st.phase === 'result' || st.phase === 'over' ? '' : myChit(st);
+  const title = st.phase === 'over' ? 'Game over' : st.rounds ? `Round ${r.number} of ${st.rounds}` : `Round ${r.number}`;
   return `
   <main class="anim-hud ${st.phase}">
     <header class="topbar hud-bar">
       <button class="link" data-action="leave">✕ Leave</button>
-      <span class="title">Round ${r.number}</span>
+      <span class="title">${title}</span>
       <span class="hud-right"><button class="btn small icon-btn" data-action="fullscreen" aria-label="Full screen">⛶</button><span class="code-pill">${esc(st.code)}</span></span>
     </header>
     ${corner ? `<div class="corner-chit">${corner}</div>` : ''}
@@ -860,6 +873,8 @@ function animPrompt(st) {
   const you = (id) => (id === st.you ? 'You' : nameOf(st, id));
   const stop = `<details class="hud-more" data-key="hudmore"${S.open.hudmore ? ' open' : ''}><summary>More</summary>${stopButton(st)}${scoreSheet(st)}</details>`;
 
+  if (st.phase === 'over') return podiumPrompt(st);
+
   if (st.phase === 'pick') {
     if (S.t3.shuffling()) return `<h2>Mixing the chits${dots()}</h2><p>Watch the hands! Everyone picks one by one.</p>`;
     if (r.pickTurn === st.you) {
@@ -867,7 +882,7 @@ function animPrompt(st) {
         <div class="chit-row">${freeChits(r).map((i) => `<button class="btn small" data-action="pick" data-chit="${i}">Chit ${i + 1}</button>`).join('')}</div>`;
     }
     const mine = r.picks[st.you] != null;
-    return `<h2>${nameOf(st, r.pickTurn)} is picking a chit${dots()}</h2><p>${mine ? 'You have your chit. Hold it at the top to peek.' : 'Your turn is coming.'}</p>${stop}`;
+    return `<h2>${nameOf(st, r.pickTurn)} is picking a chit${dots()}</h2><p>${mine ? 'Your chit is on the table. Tap it to peek.' : 'Your turn is coming.'}</p>${stop}`;
   }
 
   if (st.phase === 'choose') {
@@ -883,12 +898,14 @@ function animPrompt(st) {
   if (st.phase === 'guess') {
     const target = ROLE[r.target];
     const suspects = st.players.filter((p) => p.id !== r.babuId && p.id !== r.policeId);
-    const head = `<p class="announce">Babu: "Find the <span class="${r.target}">${target.icon} ${target.name}</span>!"</p>`;
+    const key = `${st.code}:${r.number}`;
+    // the countdown starts once the Babu has called out the order
+    if (S.clock?.key !== key) S.clock = { key, until: Date.now() + 1700 + GUESS_S * 1000 };
+    const clock = `<span class="countdown" data-until="${S.clock.until}" data-up="${r.policeId === st.you ? "Time's up! Decide!" : "Time's up, Police!"}">${GUESS_S}</span>`;
+    const head = `<p class="announce">${clock}Babu: "Find the <span class="${r.target}">${target.icon} ${target.name}</span>!"</p>`;
     if (r.policeId === st.you) {
-      const pickBtn = (p) => `<button class="btn suspect${S.suspect === p.id ? ' on' : ''}" data-action="suspect" data-id="${p.id}">${esc(p.name)}</button>`;
       const chosen = S.suspect && suspects.some((p) => p.id === S.suspect);
-      return `${head}<h2>Who is the ${target.name}? Tap a kid</h2>
-        <div class="choices">${suspects.map(pickBtn).join('')}</div>
+      return `${head}<h2>${chosen ? `${esc(nameOf(st, S.suspect))}? Tap the other kid to change` : `Tap the kid you think is the ${target.name}`}</h2>
         <button class="btn primary big" data-action="accuse"${chosen ? '' : ' disabled'}>${chosen ? `Complete guess: ${nameOf(st, S.suspect)}` : 'Complete guess'}</button>
         <p class="hint">Right: +900. Wrong: -900.</p>`;
     }
@@ -901,18 +918,113 @@ function animPrompt(st) {
   const res = resultText(st);
   const me = st.players.find((p) => p.id === st.you);
   const waiting = st.players.filter((p) => !p.ready).map((p) => esc(p.name));
+  const flown = S.fly?.key === `${st.code}:${r.number}` ? S.fly.done : new Set();
   const rows = st.players.map((p) => {
     const pts = r.points[p.id];
-    return `<li><span class="ri">${ROLE[r.roles[p.id]].icon}</span>${p.id === st.you ? 'You' : esc(p.name)}<span class="delta${pts < 0 ? ' neg' : ''}">${pts > 0 ? '+' : ''}${pts}</span><b>${p.total}</b></li>`;
+    const landed = flown.has(p.id);
+    return `<li data-id="${p.id}"${landed ? '' : ' class="pending"'}><span class="ri">${ROLE[r.roles[p.id]].icon}</span>${p.id === st.you ? 'You' : esc(p.name)}<span class="delta${pts < 0 ? ' neg' : ''}">${pts > 0 ? '+' : ''}${pts}</span><b>${landed ? p.total : p.total - pts}</b></li>`;
   }).join('');
+  const last = st.rounds && r.number >= st.rounds;
+  const next = last ? 'See the winner 🏆' : 'Next round ▶';
   return `
     <h2 class="${res.cls}">${res.head}</h2>
     <p>${res.text}</p>
     <ul class="mini-board">${rows}</ul>
-    <button class="btn big${me.ready ? '' : ' primary'}" data-action="ready" data-value="${!me.ready}">${me.ready ? 'Ready ✓ · tap to undo' : 'Next round ▶'}</button>
+    <button class="btn big${me.ready ? '' : ' primary'}" data-action="ready" data-value="${!me.ready}">${me.ready ? 'Ready ✓ · tap to undo' : next}</button>
     <p class="hint">${waiting.length ? `Waiting for ${waiting.join(', ')}` : ''}</p>
     ${stop}`;
 }
+
+// The end of the match: the top three stand on the podium in 3D; this card has the standings and Play again.
+function podiumPrompt(st) {
+  const ranked = st.standings;
+  const best = ranked[0].total;
+  const winners = ranked.filter((p) => p.total === best);
+  const medals = ['🥇', '🥈', '🥉'];
+  const iWon = winners.length === 1 && winners[0].id === st.you;
+  const headline = winners.length > 1 ? "It's a tie! 🏆" : iWon ? 'You win! 🏆' : `${esc(winners[0].name)} wins! 🏆`;
+  const rounds = st.history.length;
+  const list = ranked.map((p) => {
+    const rank = ranked.filter((q) => q.total > p.total).length;
+    return `<li${p.id === st.you ? ' class="me"' : ''}><span class="ri">${medals[rank] ?? rank + 1}</span>${p.id === st.you ? 'You' : esc(p.name)}<b>${p.total}</b></li>`;
+  }).join('');
+  const isHost = st.hostId === st.you;
+  return `
+    <h2 class="caught">${headline}</h2>
+    <p>${best} points after ${rounds} round${rounds === 1 ? '' : 's'}</p>
+    <ul class="mini-board podium-board">${list}</ul>
+    ${isHost ? '<button class="btn primary big" data-action="restart">Play again</button>' : `<p class="hint">Waiting for ${esc(nameOf(st, st.hostId))} to start a new game${dots()}</p>`}
+    ${scoreSheet(st)}`;
+}
+
+// After each round, every kid's points float up from their seat into the scoreboard, then the totals count up.
+function flyPointsSoon(st) {
+  const key = `${st.code}:${st.round.number}`;
+  if (S.fly?.key === key) return;
+  S.fly = { key, done: new Set() };
+  if (calm()) {
+    for (const p of st.players) S.fly.done.add(p.id);
+    return;
+  }
+  // after the chits flip and the kids react
+  setTimeout(() => flyPoints(key), 2400);
+}
+function flyPoints(key) {
+  const st = S.state;
+  if (!st || S.fly?.key !== key || st.phase !== 'result' || !S.t3) return;
+  const r = st.round;
+  st.players.forEach((p, i) => {
+    const li = app.querySelector(`.mini-board li[data-id="${p.id}"]`);
+    const from = S.t3.headScreen(p.id);
+    const land = () => {
+      if (S.fly?.key !== key) return;
+      S.fly.done.add(p.id);
+      const row = app.querySelector(`.mini-board li[data-id="${p.id}"]`);
+      if (!row) return;
+      row.classList.remove('pending');
+      row.classList.add('pop');
+      const b = row.querySelector('b');
+      const to = p.total, start = performance.now(), was = p.total - r.points[p.id];
+      const tick = (now) => {
+        if (!b.isConnected) return;
+        const k = Math.min(1, (now - start) / 700);
+        b.textContent = Math.round(was + (to - was) * (1 - (1 - k) ** 3));
+        if (k < 1) requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    };
+    if (!li || !from) return setTimeout(land, i * 160);
+    const to = li.querySelector('.delta').getBoundingClientRect();
+    const pts = r.points[p.id];
+    const el = document.createElement('div');
+    el.className = `fly-pts${pts < 0 ? ' neg' : ''}`;
+    el.textContent = `${pts > 0 ? '+' : ''}${pts}`;
+    document.body.append(el);
+    const anim = el.animate(
+      [
+        { transform: `translate(${from.x}px, ${from.y}px) translate(-50%, -50%) scale(0.6)`, opacity: 0 },
+        { transform: `translate(${from.x}px, ${from.y - 40}px) translate(-50%, -50%) scale(1.3)`, opacity: 1, offset: 0.3 },
+        { transform: `translate(${to.left + to.width / 2}px, ${to.top + to.height / 2}px) translate(-50%, -50%) scale(0.9)`, opacity: 1 },
+      ],
+      { duration: 1100, delay: i * 160, easing: 'cubic-bezier(.45,0,.25,1)', fill: 'backwards' },
+    );
+    anim.onfinish = () => {
+      el.remove();
+      land();
+    };
+  });
+}
+
+// The Police's countdown ticks on screen without redrawing the page.
+setInterval(() => {
+  for (const el of document.querySelectorAll('.countdown')) {
+    const left = Math.ceil((Number(el.dataset.until) - Date.now()) / 1000);
+    const shown = left > GUESS_S ? GUESS_S : left;
+    el.textContent = shown > 0 ? shown : el.dataset.up;
+    el.classList.toggle('hurry', shown > 0 && shown <= 5);
+    el.classList.toggle('up', shown <= 0);
+  }
+}, 250);
 
 // ---------- actions ----------
 
@@ -966,6 +1078,7 @@ const actions = {
   stop: (el) => send({ type: 'stop', value: el.dataset.value === 'true' }),
   open: (el) => send({ type: 'open', value: el.checked }),
   mode: (el) => send({ type: 'mode', value: el.dataset.value }),
+  rounds: (el) => send({ type: 'rounds', value: Number(el.dataset.value) }),
   homeMode(el) {
     try { localStorage.setItem('cpdb.mode', el.dataset.value); } catch {}
     for (const b of el.parentElement.querySelectorAll('[data-action="homeMode"]')) {

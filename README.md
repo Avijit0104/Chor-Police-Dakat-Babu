@@ -21,7 +21,7 @@ Free, nothing to download, works in any phone browser.
 
 ## Two ways to play
 
-- **🎬 Animated 3D:** pick one of nine kids (Avijit, Titun, Vombol, Lullu, Bisu, Kanu, Munu, Suvo, Guddu). The four of you sit round a table in an old Bengali room. A pair of hands mixes the chits, then everyone picks a chit one by one: tap one and it opens just for you. The Babu calls out "Find the Chor!" or "Find the Dakat!", and the Police looks from one nervous suspect to the other, taps one and presses **Complete guess**. Turn your phone sideways and tap ⛶ for full screen.
+- **🎬 Animated 3D:** pick one of nine kids (Avijit, Titun, Vombol, Lullu, Bisu, Kanu, Munu, Suvo, Guddu). The four of you sit round a table in an old Bengali room. A pair of hands mixes the chits, then everyone picks a chit one by one: tap one and it opens just for you. After a quick look, your chit lies folded on the table in front of you; tap it to peek again. Only the Babu's chit stays open for everyone. The Babu calls out "Find the Chor!" or "Find the Dakat!", a 15-second clock starts, and the Police taps one of the two nervous kids and presses **Complete guess**. Then every chit flips over, the kids cheer or slump, and the points fly into the scoreboard. The host picks 5, 10 or 15 rounds, or "Till we vote", and the top three finish on a trophy podium. Turn your phone sideways and tap ⛶ for full screen.
 - **🃏 Normal:** the classic chit screens, quick and light.
 
 Pick the style on the start screen before you create a room; the host can switch it in the lobby. Scoring is the same in both.

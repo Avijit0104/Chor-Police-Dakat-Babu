@@ -229,6 +229,88 @@ function buildRoom() {
   for (const c of [0xff2a2a, 0x2a5bff]) { const l = new THREE.PointLight(c, 0, 3, 1.5); l.position.set(0, 1.2, 0); scene.add(l); siren.push(l); }
   chairsGroup = new THREE.Group(); kidsGroup = new THREE.Group(); scene.add(chairsGroup, kidsGroup);
   chitMats.paper = std(paperTex(), 0xffffff, 0.9);
+  buildPodium();
+}
+
+// ------------------------------------------------------------------------------------------------ the end of the match
+// Three wooden blocks (1st in the middle, 2nd on the left, 3rd on the right as you look at them), a gold cup for
+// the winner and paper confetti in the four role colours. Hidden until the game is over.
+const PODIUM = [{ x: 0, h: 0.24 }, { x: -0.36, h: 0.16 }, { x: 0.36, h: 0.1 }];
+const podium = { group: null, light: null, trophy: null, confetti: null, bits: [], on: false, centre: new THREE.Vector3(), face: new THREE.Vector3() };
+function buildPodium() {
+  const g = podium.group = new THREE.Group(); g.visible = false; scene.add(g);
+  const wood = std(woodTex('#8a5a2e'), 0xffffff, 0.55);
+  const top = std(null, 0xf3e7c9, 0.8);
+  const tex = (n, col) => canvasTex(64, 64, (x, w, h) => { x.fillStyle = col; x.font = 'bold 44px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(n, w / 2, h / 2 + 2); });
+  PODIUM.forEach((p, i) => {
+    const b = box(0.32, p.h, 0.32, wood, p.x, p.h / 2, 0, g);
+    box(0.33, 0.012, 0.33, top, p.x, p.h + 0.006, 0, g);
+    const num = new THREE.Mesh(new THREE.PlaneGeometry(0.1, 0.1), new THREE.MeshBasicMaterial({ map: tex(String(i + 1), ['#ffd34d', '#e6e6ee', '#e3a165'][i]), transparent: true }));
+    num.position.set(p.x, Math.max(0.05, p.h / 2), 0.162); g.add(num);
+    void b;
+  });
+  podium.light = new THREE.SpotLight(0xfff0d0, 0, 4, Math.PI / 5, 0.5, 1.2);
+  podium.light.position.set(0, 2.2, 0.6); g.add(podium.light); g.add(podium.light.target);
+  // the gold cup: a turned profile with two handles on a small base
+  const gold = new THREE.MeshStandardMaterial({ color: 0xf6c33b, metalness: 0.9, roughness: 0.25, emissive: 0x3a2600 });
+  const cup = new THREE.Group();
+  const prof = [[0, 0], [0.035, 0], [0.035, 0.012], [0.012, 0.02], [0.01, 0.05], [0.03, 0.065], [0.045, 0.1], [0.05, 0.14], [0.046, 0.14], [0.04, 0.1], [0, 0.085]].map(([x, y]) => new THREE.Vector2(x, y));
+  cup.add(new THREE.Mesh(new THREE.LatheGeometry(prof, 20), gold));
+  for (const sx of [-1, 1]) { const hdl = new THREE.Mesh(new THREE.TorusGeometry(0.022, 0.005, 6, 14, Math.PI), gold); hdl.position.set(sx * 0.047, 0.11, 0); hdl.rotation.z = sx * -Math.PI / 2; cup.add(hdl); }
+  cup.visible = false; podium.trophy = cup; scene.add(cup);
+  // confetti: little paper bits, one mesh drawn many times
+  const N = 140;
+  const conf = podium.confetti = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.022, 0.014), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, toneMapped: false }), N);
+  const cols = Object.values(ROLE).map((r) => new THREE.Color(r.color));
+  for (let i = 0; i < N; i++) { conf.setColorAt(i, cols[i % 4]); podium.bits.push({ p: V(), v: V(), r: new THREE.Euler(), s: V().set(rnd(-4, 4), rnd(-4, 4), rnd(-4, 4)) }); }
+  conf.visible = false; conf.frustumCulled = false; scene.add(conf);
+}
+function startPodium(st) {
+  const meSeat = P.get(me);
+  if (!meSeat || !st.standings) return;
+  // behind your own chair, facing you
+  podium.face.copy(meSeat.fwd).negate();
+  podium.centre.copy(meSeat.pos).addScaledVector(podium.face, 0.72);
+  const g = podium.group;
+  g.position.copy(podium.centre); g.rotation.y = Math.atan2(podium.face.x, podium.face.z); g.visible = true;
+  podium.light.intensity = 7; podium.light.target.position.set(0, 0, 0);
+  podium.on = true;
+  const best = st.standings[0].total;
+  st.standings.slice(0, 3).forEach((row, i) => {
+    const s = P.get(row.id); if (!s) return;
+    const p = PODIUM[i];
+    s.podium = { pos: V().set(p.x, p.h + 0.012, 0).applyEuler(g.rotation).add(g.position), rot: g.rotation.y, cheer: row.total === best, first: i === 0 };
+    s.tag.style.display = 'none';
+  });
+  // the one in 4th place stays at the table and claps along
+  podium.trophy.visible = true;
+  for (const b of podium.bits) resetBit(b, true);
+  podium.confetti.visible = true;
+}
+function stopPodium() {
+  if (!podium.on) return;
+  podium.on = false;
+  podium.group.visible = false; podium.light.intensity = 0; podium.trophy.visible = false; podium.confetti.visible = false;
+  for (const s of P.values()) { s.podium = null; s.kid.group.position.copy(s.pos); s.kid.group.rotation.y = s.rot0; }
+}
+function resetBit(b, anywhere) {
+  b.p.copy(podium.centre).addScaledVector(V().set(rnd(-1, 1), 0, rnd(-1, 1)), 0.7);
+  b.p.y = anywhere ? rnd(0.3, 2.2) : rnd(2.0, 2.4);
+  b.v.set(rnd(-0.08, 0.08), -rnd(0.25, 0.45), rnd(-0.08, 0.08));
+}
+const _m4 = new THREE.Matrix4(), _qc = new THREE.Quaternion(), _one = new THREE.Vector3(1, 1, 1);
+function stepPodium(dt) {
+  if (!podium.on) return;
+  for (const [i, b] of podium.bits.entries()) {
+    b.p.addScaledVector(b.v, dt); b.p.x += Math.sin(T * 2 + i) * dt * 0.05;
+    b.r.x += b.s.x * dt; b.r.y += b.s.y * dt; b.r.z += b.s.z * dt;
+    if (b.p.y < 0.01) resetBit(b, false);
+    podium.confetti.setMatrixAt(i, _m4.compose(b.p, _qc.setFromEuler(b.r), _one));
+  }
+  podium.confetti.instanceMatrix.needsUpdate = true;
+  // the cup in the winner's raised hands
+  const w = [...P.values()].find((s) => s.podium?.first);
+  if (w) { _a.addVectors(w.b.hand_r.getWorldPosition(_a), w.b.hand_l.getWorldPosition(_b)).multiplyScalar(0.5); podium.trophy.position.copy(_a).addScaledVector(UP, 0.01); podium.trophy.rotation.y = T * 1.5; }
 }
 
 // a chair sized for one kid: its seat sits where that kid's hips are, its back behind them
@@ -279,7 +361,7 @@ class Seat {
     this.kid = new Kid(p.kid ?? idx, { night: false, outline: !Q.lite });
     const g = this.kid.group;
     g.position.copy(this.pos);
-    g.rotation.y = Math.atan2(-sx, -sz);
+    g.rotation.y = this.rot0 = Math.atan2(-sx, -sz);
     g.traverse((o) => { if (o.isMesh) o.castShadow = !Q.lite; });
     this.kid.shadow.visible = false;
     kidsGroup.add(g);
@@ -380,7 +462,9 @@ function pose(s, dt) {
   k.model.position.y = 0;
   for (const [bone, q] of s.rest) bone.quaternion.copy(q);
   k.update(dt, { speed: 0, t: T, talk: s.task === 'talk', glow: s.glow });
-  const g = k.group; g.updateMatrixWorld(true);
+  const g = k.group;
+  if (s.podium) return standOnPodium(s, dt);
+  g.updateMatrixWorld(true);
   // sit: thighs forward and level, shins hanging down (small kids' feet dangle)
   const jig = s.nervous * Math.sin(T * 26 + s.seed) * 0.012;
   for (const [i, L] of s.legs.entries()) {
@@ -435,6 +519,26 @@ function pose(s, dt) {
   }
 }
 
+// Standing on the podium at the end of the match: the winner holds the cup up and bounces, the others wave.
+function standOnPodium(s, dt) {
+  const k = s.kid, b = s.b, g = k.group, pd = s.podium;
+  g.position.copy(pd.pos); g.rotation.y = pd.rot;
+  if (pd.cheer) g.position.y += Math.abs(Math.sin(T * 5 + s.seed)) * 0.03;
+  g.updateMatrixWorld(true);
+  const F = _c.set(Math.sin(pd.rot), 0, Math.cos(pd.rot)), Rt = _d.crossVectors(F, UP).normalize();
+  const want = pd.cheer || Math.sin(T * 2 + s.seed) > 0.3 ? 1 : 0;
+  s.ikW += (want - s.ikW) * Math.min(1, dt * 4);
+  if (s.ikW > 0.01 && b.upperarm_r) {
+    k.headWorld(_a);
+    const up = pd.cheer ? 0.16 + Math.sin(T * 5 + s.seed) * 0.02 : 0.06;
+    const tR = V().copy(_a).addScaledVector(UP, up).addScaledVector(Rt, pd.cheer ? 0.05 : 0.18).addScaledVector(F, 0.04);
+    const tL = pd.cheer ? V().copy(_a).addScaledVector(UP, up).addScaledVector(Rt, -0.05).addScaledVector(F, 0.04) : null;
+    const pole = V().copy(F).multiplyScalar(-0.5).addScaledVector(UP, -1);
+    reach(b.upperarm_r, b.lowerarm_r, b.hand_r, tR, V().copy(pole).addScaledVector(Rt, 0.6), s.ikW);
+    if (tL) reach(b.upperarm_l, b.lowerarm_l, b.hand_l, tL, V().copy(pole).addScaledVector(Rt, -0.6), s.ikW);
+  }
+}
+
 // ------------------------------------------------------------------------------------------------ what happens
 // view: what the table is showing now. Timers run on the scene's clock.
 const view = { round: null, phase: null, shuffleUntil: 0, picked: new Set(), suspect: null, st: null, shot: 'wide', shotAt: 0, bubble: null, sirenUntil: 0 };
@@ -461,7 +565,11 @@ export function update(st, ui = {}) {
     // a reload in the middle of a round: chits already picked go straight into hands
     if (r.picks) for (const [id, n] of Object.entries(r.picks)) if (!fresh) { giveChit(id, n, true); view.picked.add(id); }
   }
-  if (!r) return;
+  if (!r) {
+    if (view.phase === 'over') stopPodium();
+    view.phase = st.phase;
+    return;
+  }
   // chits picked since the last update
   if (r.picks) for (const [id, n] of Object.entries(r.picks)) {
     if (view.picked.has(id)) continue;
@@ -474,7 +582,9 @@ export function update(st, ui = {}) {
   if (st.phase !== view.phase || newRound) enterPhase(st, view.phase);
   view.phase = st.phase;
   if (st.phase === 'choose' || st.phase === 'guess') revealPublic(st);
-  if (st.phase === 'result') revealAll(st);
+  if (st.phase === 'result' && !view.flipAt) view.flipAt = T + 0.35;
+  if (st.phase === 'result' && T >= view.flipAt) revealAll(st);
+  if (st.phase !== 'result') view.flipAt = 0;
 }
 
 function startShuffle(st) {
@@ -502,14 +612,20 @@ function takeChit(id, n) {
   // short arms: the kid pulls the chit closer across the cloth, then picks it up
   c.mode = 'slide'; c.from.copy(c.g.position); c.t = 0; c.slideTo = s.local(-0.05, TH + 0.006, 0.3);
   later(0.55, () => { c.mode = 'fly'; c.owner = s; c.from.copy(c.g.position); c.t = 0; });
+  // a quick secret look, held close to the face, then the chit goes face down on the table in front of the kid
   later(0.95, () => { s.task = 'hold'; s.wantLean = 0.14; s.reachChit = null; });
+  later(2.1, () => { if (c.owner === s) layDown(c); if (s.task === 'hold') s.task = null; });
 }
 function giveChit(id, n, now) {
   const s = P.get(id), c = chits[n];
   if (!s || !c) return;
-  c.owner = s; c.mode = now ? 'hand' : 'fly'; c.t = 0; c.from.copy(c.g.position);
-  s.task = 'hold';
+  c.owner = s; c.t = 0; c.from.copy(c.g.position);
+  if (now) { c.mode = 'rest'; restSpot(c, c.g.position); s.task = null; }
+  else { c.mode = 'fly'; s.task = 'hold'; }
 }
+// where a kid's chit lies on the table: just in front of them
+function restSpot(c, out = V()) { return c.owner.local(0.02, TH + 0.007, 0.27, out); }
+function layDown(c) { c.mode = 'place'; c.from.copy(c.g.position); c.t = 0; }
 
 function chitOf(id) { return chits.find((c) => c.owner && c.owner.id === id); }
 function roleOf(st, id) {
@@ -526,24 +642,24 @@ function openChit(c, role, show = true) {
   c.open.material.map = chitFace(role); c.open.material.needsUpdate = true;
   c.opened = show ? 0.001 : 0;
 }
+// Only the Babu's chit lies open on the table during the round; the other three stay face down until the result.
 function revealPublic(st) {
-  for (const id of [st.round.babuId, st.round.policeId]) {
-    const c = chitOf(id); const s = P.get(id);
-    if (c && s && !c.role) { openChit(c, roleOf(st, id)); s.task = 'show'; }
-  }
+  const c = chitOf(st.round.babuId);
+  if (c && !c.role) openChit(c, 'babu');
 }
 function revealAll(st) {
   for (const s of P.values()) {
     const c = chitOf(s.id);
-    if (c && !c.role) { openChit(c, st.round.roles[s.id]); }
-    if (c) s.task = s.task === 'talk' ? 'talk' : 'show';
+    if (c && !c.role) openChit(c, st.round.roles[s.id]);
   }
 }
 
 function enterPhase(st, before) {
   const r = st.round;
-  for (const s of P.values()) { s.wantNervous = 0; s.glow = 0; }
+  for (const s of P.values()) { s.wantNervous = 0; s.glow = 0; s.mood = null; }
   view.bubble = null;
+  if (st.phase === 'over') { view.shot = 'podium'; startPodium(st); return; }
+  stopPodium();
   if (st.phase === 'pick') view.shot = 'table';
   if (st.phase === 'choose') {
     view.shot = 'babu';
@@ -566,10 +682,17 @@ function enterPhase(st, before) {
     const police = P.get(r.policeId);
     const wanted = Object.keys(r.roles).find((id) => r.roles[id] === r.target);
     const caught = r.correct ? P.get(wanted) : null;
-    later(0.35, () => {
+    // every chit flips over at the same moment, then the kids react: a caught thief slumps over the table and
+    // the Police cheers, or on a wrong guess the Police slumps and the Chor and the Dakat cheer
+    const thieves = Object.keys(r.roles).filter((id) => r.roles[id] === 'chor' || r.roles[id] === 'dakat').map((id) => P.get(id)).filter(Boolean);
+    later(0.9, () => {
       if (caught) { caught.kid.play('hit', true, 0.9); view.sirenUntil = T + 3; }
       if (police) police.kid.play(r.correct ? 'wave' : 'hit', true, 1);
       const babu = P.get(r.babuId); if (babu && !r.correct) babu.kid.play('shout', true, 1.2);
+    });
+    later(1.8, () => {
+      if (r.correct) { if (police) police.mood = 'cheer'; if (caught) caught.mood = 'slump'; }
+      else { if (police) police.mood = 'slump'; for (const t of thieves) t.mood = 'cheer'; }
     });
   }
 }
@@ -602,6 +725,20 @@ export function step(dt) {
       s.wantR.set(Math.cos(a) * 0.07, TH + 0.03, Math.sin(a) * 0.07);
       s.wantL.set(Math.cos(a + Math.PI * 0.9) * 0.08, TH + 0.03, Math.sin(a + Math.PI * 0.9) * 0.08);
       s.wantLean = 0.6;
+    } else if (s.mood === 'cheer') {
+      // both arms up, bouncing
+      const bob = Math.sin(tt * 9) * 0.03;
+      s.local(-0.1, TH + 0.42 + bob, 0.1, s.wantR); s.local(0.1, TH + 0.42 - bob, 0.1, s.wantL);
+      s.wantLean = -0.05;
+    } else if (s.mood === 'slump') {
+      // arms flat on the table, chest down over them
+      s.local(-0.07, TH + 0.012, 0.26, s.wantR); s.local(0.07, TH + 0.012, 0.26, s.wantL);
+      s.wantLean = 0.75;
+    } else if (st.phase === 'over') {
+      // 4th place stays at the table and claps for the others
+      const clap = Math.abs(Math.sin(tt * 7)) * 0.05;
+      s.local(-0.015 - clap, TH + 0.16, 0.2, s.wantR); s.local(0.015 + clap, TH + 0.16, 0.2, s.wantL);
+      s.wantLean = 0.05;
     } else if (s.task === 'reach' && s.reachChit) {
       s.wantR.copy(s.reachChit.g.position).setY(TH + 0.025);
       s.local(0.1, TH + 0.015, 0.2, s.wantL);
@@ -616,7 +753,7 @@ export function step(dt) {
       s.local(0.1, TH + 0.015, 0.2, s.wantL);
       s.wantLean = 0.08;
     } else if (s.task === 'hold') {
-      s.local(-0.04, TH + 0.1, 0.17, s.wantR);
+      s.local(-0.04, TH + 0.17, 0.14, s.wantR);
       s.local(0.09, TH + 0.015, 0.2, s.wantL);
       s.wantLean = 0.14;
     } else {
@@ -626,6 +763,8 @@ export function step(dt) {
     }
     // looking
     if (view.dealer) s.wantLook.set(0, TH, 0);
+    else if (s.mood === 'slump') s.local(0, TH - 0.2, 0.3, s.wantLook);
+    else if (st.phase === 'over' && podium.on) s.wantLook.copy(podium.centre).setY(0.9);
     else if (s.task === 'reach' && s.reachChit) s.wantLook.copy(s.reachChit.g.position);
     else if (st.phase === 'guess' && s.id === r.policeId && suspects.length === 2) {
       // the Police looks from one suspect to the other (or at the one you picked)
@@ -637,11 +776,13 @@ export function step(dt) {
     else if (actor && actor !== s) actor.kid.headWorld(s.wantLook);
     else if (s.task === 'hold' || s.task === 'show') { const c = chitOf(s.id); if (c) s.wantLook.copy(c.g.position); }
     else s.wantLook.set(Math.sin(tt * 0.3) * 0.2, TH, Math.cos(tt * 0.4) * 0.2);
-    s.glow = st.phase === 'guess' && s.id === view.suspect ? 0.6 : 0;
+    const pickable = st.phase === 'guess' && r.policeId === me && suspects.includes(s);
+    s.glow = !pickable ? 0 : s.id === view.suspect ? 0.75 : view.suspect ? 0 : 0.22 + 0.18 * Math.sin(T * 4);
     pose(s, dt);
   }
   // chits
   for (const c of chits) moveChit(c, dt);
+  stepPodium(dt);
   // the siren
   const on = T < view.sirenUntil;
   siren[0].intensity = on ? 6 * Math.max(0, Math.sin(T * 12)) : 0;
@@ -673,6 +814,18 @@ function moveChit(c, dt) {
     // the chit you can pick now bobs a little
     const mine = view.st.round.pickTurn === me;
     g.position.y = TH + 0.006 + (mine ? 0.012 + Math.sin(T * 5 + c.i) * 0.008 : 0);
+  } else if (c.owner && c.mode === 'place') {
+    c.t = Math.min(1, c.t + dt * 2.4);
+    restSpot(c, _h);
+    g.position.lerpVectors(c.from, _h, c.t * c.t * (3 - 2 * c.t));
+    g.position.y += Math.sin(c.t * Math.PI) * 0.05;
+    g.rotation.set(0, c.owner.kid.group.rotation.y, 0);
+    if (c.t >= 1) c.mode = 'rest';
+  } else if (c.owner && c.mode === 'rest') {
+    restSpot(c, g.position);
+    // your own chit bobs a little while you can tap it to peek
+    if (c.owner.id === me && !c.role && view.st?.phase !== 'result') g.position.y += 0.004 + Math.sin(T * 3) * 0.003;
+    g.rotation.set(0, c.owner.kid.group.rotation.y, 0);
   } else if (c.owner && (c.mode === 'fly' || c.mode === 'hand')) {
     c.owner.b.hand_r.getWorldPosition(_h);
     _h.addScaledVector(c.owner.fwd, 0.03);
@@ -686,14 +839,17 @@ function moveChit(c, dt) {
   // an opened chit: the folded paper grows into the open chit, facing out from its kid
   if (c.opened > 0 && c.owner) {
     c.opened = Math.min(1, c.opened + dt * 2.5);
-    c.fold.visible = c.opened < 0.3;
-    c.open.visible = c.opened >= 0.3;
-    const sc = 0.4 + 0.6 * c.opened;
+    // it flips over: the folded paper turns edge-on, then the open chit turns to face you
+    c.fold.visible = c.opened < 0.5;
+    c.open.visible = c.opened >= 0.5;
+    c.fold.rotation.set(0, 0, c.opened * Math.PI);
+    const sc = 0.55 + 0.45 * c.opened;
     c.open.scale.set(sc, sc, sc);
-    c.open.position.set(0, 0.06, 0.02);
+    c.open.position.set(0, 0.025 + 0.045 * c.opened, 0.02);
     c.open.rotation.set(0, 0, 0);
-    // face the camera a little so it can be read
-    c.open.quaternion.copy(c.owner.kid.group.quaternion).invert().multiply(camera.quaternion);
+    // face the camera so it can be read
+    c.open.quaternion.copy(c.g.quaternion).invert().multiply(camera.quaternion);
+    c.open.rotateY((1 - c.opened) * Math.PI);
   }
 }
 
@@ -724,6 +880,15 @@ function direct(dt, st, suspects) {
       }
     }
   } else if (shot === 'babu') face(P.get(r.babuId));
+  else if (shot === 'suspects' && r.policeId !== me) {
+    // everyone but the Police: the camera circles the table slowly while the Police thinks
+    const a = (meSeat ? Math.atan2(meSeat.pos.x, meSeat.pos.z) : 0) + (T - (view.orbitFrom ??= T)) * 0.22;
+    wantAt.set(0, TH + 0.12, 0);
+    wantPos.set(Math.sin(a) * 1.45 * far, 1.35 * far, Math.cos(a) * 1.45 * far);
+  } else if (shot === 'podium' && podium.on) {
+    wantAt.copy(podium.centre).setY(0.78);
+    wantPos.copy(podium.centre).addScaledVector(podium.face, 1.75 * far).setY(1.0 + 0.25 * (far - 1));
+  }
   else if (shot === 'suspects') {
     const police = P.get(r.policeId);
     const [a, b] = suspects;
@@ -738,6 +903,7 @@ function direct(dt, st, suspects) {
     wantAt.set(0, TH + 0.05, 0).addScaledVector(meSeat.fwd, 0.12);
     wantPos.copy(meSeat.pos).multiplyScalar(1.8 * far).setY(2.25 * far);
   }
+  if (shot !== 'suspects') view.orbitFrom = null;
   const k = 1 - Math.exp(-dt * 2.6);
   camPos.lerp(wantPos, k); camAt.lerp(wantAt, k);
   camera.position.copy(camPos); camera.lookAt(camAt);
@@ -751,7 +917,7 @@ function tags(st) {
     const p = st.players.find((x) => x.id === s.id);
     if (!p) continue;
     // your own kid has its back to the camera: no tag (the corner chit and the prompt say who you are)
-    if (s.id === me) { s.tag.style.display = 'none'; continue; }
+    if (s.id === me || st.phase === 'over') { s.tag.style.display = 'none'; continue; }
     s.kid.headWorld(_a).addScaledVector(UP, 0.3);
     _a.project(camera);
     const vis = _a.z < 1 && Math.abs(_a.x) < 1.2 && Math.abs(_a.y) < 1.2;
@@ -780,6 +946,8 @@ function onUp(e) {
   if (!st?.round) return;
   ptr.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
   ray.setFromCamera(ptr, camera);
+  const mine = chitOf(me);
+  if (mine && st.phase !== 'result' && ray.intersectObject(mine.hit, false).length) { cb.onPeek?.(); return; }
   if (st.phase === 'pick' && st.round.pickTurn === me && !shuffling()) {
     const hits = ray.intersectObjects(chits.filter((c) => !c.owner).map((c) => c.hit), false);
     if (hits.length) cb.onChit?.(hits[0].object.userData.chit);
@@ -845,6 +1013,15 @@ function draw(kids) {
   });
   R.setPixelRatio(Q.ratio); resize();
   return pics;
+}
+
+// Where a kid's head is on the screen (CSS pixels), for the points that fly up into the scoreboard.
+export function headScreen(id) {
+  const s = P.get(id);
+  if (!s || !camera) return null;
+  s.kid.headWorld(_a).addScaledVector(UP, 0.08).project(camera);
+  if (_a.z > 1) return null;
+  return { x: ((_a.x + 1) / 2) * innerWidth, y: ((1 - _a.y) / 2) * innerHeight };
 }
 
 // for the Node check in test/ (no browser there)

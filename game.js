@@ -38,6 +38,7 @@ class Room {
     this.hostId = null;
     this.phase = 'lobby'; // lobby -> (pick, Animated mode only) -> choose -> guess -> result -> (pick) -> choose ... -> over
     this.mode = 'normal'; // 'normal' (the quick game) or 'animated' (the 3D table): the host picks it in the lobby
+    this.rounds = 0; // Animated mode: how many rounds the match lasts (5, 10 or 15); 0 = until everyone votes to stop
     this.round = null;
     this.history = [];
     this.standings = null;
@@ -129,6 +130,22 @@ class Room {
     if (this.phase !== 'lobby') throw new GameError('The mode can only be changed in the lobby.');
     if (!MODES.includes(value)) throw new GameError('Pick Animated or Normal.');
     this.mode = value;
+    if (value !== 'animated') this.rounds = 0; // Normal mode always plays until the stop vote
+  }
+
+  // Animated mode: the host picks the match length in the lobby (0 = until everyone votes to stop).
+  setRounds(byId, value) {
+    this.requireHost(byId);
+    if (this.phase !== 'lobby') throw new GameError('The match length can only be changed in the lobby.');
+    if (this.mode !== 'animated') throw new GameError('Match length is for the Animated mode.');
+    const n = Number(value);
+    if (![0, 5, 10, 15].includes(n)) throw new GameError('Pick 5, 10 or 15 rounds, or play until you vote to stop.');
+    this.rounds = n;
+  }
+
+  // True on the result of the match's last round (Animated mode with a set number of rounds).
+  lastRound() {
+    return !!this.rounds && !!this.round && this.round.number >= this.rounds;
   }
 
   // Animated mode: each person picks a kid in the lobby; two people can't be the same kid.
@@ -304,7 +321,10 @@ class Room {
   setReady(byId, value) {
     if (this.phase !== 'result') return;
     this.player(byId).ready = !!value;
-    if (this.everyone('ready')) this.newRound();
+    if (this.everyone('ready')) {
+      if (this.lastRound()) this.finish();
+      else this.newRound();
+    }
   }
 
   // A round in progress always finishes; the game ends once its result is in.
@@ -361,6 +381,7 @@ class Room {
       hostId: this.effectiveHostId(),
       open: !!this.open,
       mode: this.mode ?? 'normal',
+      rounds: this.rounds ?? 0,
       players: this.players.map(({ id, name, bot, connected, total, ready, stopVote, kid }) => ({ id, name, bot, connected, total, ready, stopVote, kid: kid ?? null })),
       round,
       history: this.history,
