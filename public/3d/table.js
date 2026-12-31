@@ -150,7 +150,7 @@ function chitFace(role) {
 }
 
 // ------------------------------------------------------------------------------------------------ the room
-let lamp, siren = [], chairsGroup, kidsGroup;
+let lamp, fixture, siren = [], chairsGroup, kidsGroup;
 function std(map, color = 0xffffff, rough = 0.8) { return new THREE.MeshStandardMaterial({ map, color, roughness: rough, metalness: 0 }); }
 function box(w, h, d, mat, x, y, z, parent = scene, shadow = true) {
   const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
@@ -212,11 +212,12 @@ function buildRoom() {
   cloth.rotation.x = -Math.PI / 2; cloth.position.y = TH + 0.001; cloth.receiveShadow = true; scene.add(cloth);
   // the hanging lamp over the table
   const shade = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.14, 24, 1, true), new THREE.MeshStandardMaterial({ color: 0x2f5d4a, roughness: 0.5, metalness: 0.3, side: THREE.DoubleSide }));
-  shade.position.set(0, 1.62, 0); scene.add(shade);
+  shade.position.set(0, 1.62, 0);
+  fixture = new THREE.Group(); scene.add(fixture); fixture.add(shade);
   const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.045, 16, 12), new THREE.MeshBasicMaterial({ color: 0xfff1c8 }));
-  bulb.position.set(0, 1.56, 0); scene.add(bulb);
+  bulb.position.set(0, 1.56, 0); fixture.add(bulb);
   const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, H - 1.65), new THREE.MeshBasicMaterial({ color: 0x111111 }));
-  cord.position.set(0, (H + 1.65) / 2, 0); scene.add(cord);
+  cord.position.set(0, (H + 1.65) / 2, 0); fixture.add(cord);
   lamp = new THREE.SpotLight(0xffd9a0, 9, 6, Math.PI / 3, 0.6, 1.4);
   lamp.position.set(0, 1.55, 0); lamp.target.position.set(0, 0, 0);
   lamp.castShadow = !Q.lite; lamp.shadow.mapSize.set(1024, 1024); lamp.shadow.bias = -0.0008; lamp.shadow.radius = 4;
@@ -907,6 +908,13 @@ function direct(dt, st, suspects) {
   const k = 1 - Math.exp(-dt * 2.6);
   camPos.lerp(wantPos, k); camAt.lerp(wantAt, k);
   camera.position.copy(camPos); camera.lookAt(camAt);
+  // a tall phone screen puts the camera high above the table, where the hanging lamp would block the view:
+  // hide the lamp whenever it comes near the line from the camera to what it looks at
+  if (fixture) {
+    _a.subVectors(camAt, camPos); const len = _a.length(); _a.divideScalar(len);
+    _b.set(0, 1.6, 0).sub(camPos); const t = THREE.MathUtils.clamp(_b.dot(_a), 0, len);
+    fixture.visible = _b.addScaledVector(_a, -t).length() > 0.42;
+  }
 }
 
 // ------------------------------------------------------------------------------------------------ name tags
