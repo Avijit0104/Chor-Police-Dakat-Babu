@@ -891,7 +891,7 @@ function direct(dt, st, suspects) {
     const sf = view.safe, tanV = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
     // kids with raised arms reach about 1.6 m; the side kids' shoulders reach about 0.75 m from the middle
     const hNeed = 1.66 / Math.max(0.25, sf.bottom - sf.top), wNeed = 1.6 / Math.max(0.25, sf.right - sf.left);
-    const dist = Math.max(hNeed / (2 * tanV), wNeed / (2 * tanV * camera.aspect)) + 0.35;
+    const dist = Math.max(hNeed / (2 * tanV), wNeed / (2 * tanV * camera.aspect)) + 0.25;
     const Hv = 2 * dist * tanV, Hw = Hv * camera.aspect;
     const yc = 0.8 - Hv / 2 + ((sf.top + sf.bottom) / 2) * Hv;
     const xc = Hw / 2 - ((sf.left + sf.right) / 2) * Hw;
@@ -922,7 +922,7 @@ function direct(dt, st, suspects) {
   if (fixture) {
     _a.subVectors(camAt, camPos); const len = _a.length(); _a.divideScalar(len);
     _b.set(0, 1.6, 0).sub(camPos); const t = THREE.MathUtils.clamp(_b.dot(_a), 0, len);
-    fixture.visible = _b.addScaledVector(_a, -t).length() > 0.42;
+    fixture.visible = shot !== 'podium' && _b.addScaledVector(_a, -t).length() > 0.42;
   }
 }
 

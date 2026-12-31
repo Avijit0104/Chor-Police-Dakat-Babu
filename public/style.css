@@ -974,6 +974,9 @@ body.anim #app .screen { pointer-events: auto; max-width: 480px; margin: 0 auto;
 .anim-hud.over .prompt details { width: 100%; font-size: 13px; }
 .anim-hud.over .prompt details table { width: 100%; font-size: 12px; }
 @media (orientation: landscape) and (max-height: 520px) {
-  .anim-hud.over .prompt { width: min(340px, 40vw); max-height: 80vh; }
-  .podium-board { grid-template-columns: 1fr; }
+  .anim-hud.over .prompt { width: min(340px, 40vw); max-height: calc(100vh - 70px); gap: 4px; padding: 8px 10px; }
+  .anim-hud.over .win-head { font-size: 19px; }
+  .podium-board { grid-template-columns: 1fr; gap: 3px; }
+  .podium-board li { padding: 3px 8px; }
+  .anim-hud.over .prompt .btn.big { min-height: 40px; }
 }
