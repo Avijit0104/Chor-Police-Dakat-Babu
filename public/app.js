@@ -223,6 +223,7 @@ function render() {
   else if (st.phase === 'choose' && Date.now() < S.shuffleUntil) show('shuffle', () => shuffleScreen(st), `shuffle:${st.round.number}`);
   else show('game', () => gameScreen(st), `${st.phase}:${st.round.number}`);
   keepAwake();
+  if (live && st.phase === 'over') requestAnimationFrame(fitPodium);
 }
 
 // Every update redraws the screen, so entry animations only run when the screen
@@ -604,12 +605,17 @@ function scoreSheet(st, openByDefault = false) {
     .map((h) => `<tr><td>R${h.number}</td>${people.map((p) => `<td><span class="ri">${ROLE[h.roles[p.id]].icon}</span>${h.points[p.id]}</td>`).join('')}</tr>`)
     .join('');
   const n = st.history.length;
-  return details('sheet', `Score sheet · ${n} round${n > 1 ? 's' : ''}`, `
+  return details('sheet', `Score sheet · ${n} round${n > 1 ? 's' : ''}`, scoreTable(st, people, rows), openByDefault);
+}
+function scoreTable(st, people = st.standings ?? st.players, rows = null) {
+  rows ??= st.history.slice().reverse()
+    .map((h) => `<tr><td>R${h.number}</td>${people.map((p) => `<td><span class="ri">${ROLE[h.roles[p.id]].icon}</span>${h.points[p.id]}</td>`).join('')}</tr>`).join('');
+  return `
     <table>
       <thead><tr><th></th>${people.map((p) => `<th>${esc(p.name)}</th>`).join('')}</tr></thead>
       <tbody>${rows}</tbody>
       <tfoot><tr><th>Total</th>${people.map((p) => `<th>${p.total}</th>`).join('')}</tr></tfoot>
-    </table>`, openByDefault);
+    </table>`;
 }
 
 function overScreen(st) {
@@ -935,7 +941,7 @@ function animPrompt(st) {
     ${stop}`;
 }
 
-// The end of the match: the top three stand on the podium in 3D; this card has the standings and Play again.
+// The end of the match: the top three stand on the podium in 3D, so this card stays small and leaves them in view.
 function podiumPrompt(st) {
   const ranked = st.standings;
   const best = ranked[0].total;
@@ -946,15 +952,29 @@ function podiumPrompt(st) {
   const rounds = st.history.length;
   const list = ranked.map((p) => {
     const rank = ranked.filter((q) => q.total > p.total).length;
-    return `<li${p.id === st.you ? ' class="me"' : ''}><span class="ri">${medals[rank] ?? rank + 1}</span>${p.id === st.you ? 'You' : esc(p.name)}<b>${p.total}</b></li>`;
+    const mine = p.id === st.you;
+    return `<li${mine ? ' class="me"' : ''}><span class="ri">${medals[rank] ?? rank + 1}</span><span class="nm">${esc(p.name)}${mine ? ' <small>(you)</small>' : ''}</span><b>${p.total}</b></li>`;
   }).join('');
   const isHost = st.hostId === st.you;
   return `
-    <h2 class="caught">${headline}</h2>
-    <p>${best} points after ${rounds} round${rounds === 1 ? '' : 's'}</p>
-    <ul class="mini-board podium-board">${list}</ul>
+    <h2 class="win-head">${headline}</h2>
+    <p class="win-sub">${best} points after ${rounds} round${rounds === 1 ? '' : 's'}</p>
+    <ul class="podium-board">${list}</ul>
     ${isHost ? '<button class="btn primary big" data-action="restart">Play again</button>' : `<p class="hint">Waiting for ${esc(nameOf(st, st.hostId))} to start a new game${dots()}</p>`}
-    ${scoreSheet(st)}`;
+    ${details('oversheet', `Score sheet · ${rounds} round${rounds === 1 ? '' : 's'}`, scoreTable(st))}`;
+}
+
+// The podium is framed in the part of the screen the card doesn't cover.
+function fitPodium() {
+  if (!S.t3?.setSafe) return;
+  const card = app.querySelector('.anim-hud.over .prompt');
+  const bar = app.querySelector('.anim-hud.over .hud-bar');
+  if (!card) return;
+  const r = card.getBoundingClientRect(), W = innerWidth, H = innerHeight;
+  const top = ((bar?.getBoundingClientRect().bottom ?? 0) + 8) / H;
+  // card along the bottom (upright phone) or down the right side (sideways phone)
+  if (r.left > W * 0.35) S.t3.setSafe(top, 0.97, 0.02, (r.left - 8) / W);
+  else S.t3.setSafe(top, Math.max(top + 0.25, (r.top - 8) / H), 0, 1);
 }
 
 // After each round, every kid's points float up from their seat into the scoreboard, then the totals count up.
@@ -1014,6 +1034,9 @@ function flyPoints(key) {
     };
   });
 }
+
+document.addEventListener('toggle', () => requestAnimationFrame(fitPodium), true);
+addEventListener('resize', () => S.state?.phase === 'over' && requestAnimationFrame(fitPodium));
 
 // The Police's countdown ticks on screen without redrawing the page.
 setInterval(() => {

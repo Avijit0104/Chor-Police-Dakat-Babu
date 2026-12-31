@@ -258,7 +258,7 @@ function buildPodium() {
   const prof = [[0, 0], [0.035, 0], [0.035, 0.012], [0.012, 0.02], [0.01, 0.05], [0.03, 0.065], [0.045, 0.1], [0.05, 0.14], [0.046, 0.14], [0.04, 0.1], [0, 0.085]].map(([x, y]) => new THREE.Vector2(x, y));
   cup.add(new THREE.Mesh(new THREE.LatheGeometry(prof, 20), gold));
   for (const sx of [-1, 1]) { const hdl = new THREE.Mesh(new THREE.TorusGeometry(0.022, 0.005, 6, 14, Math.PI), gold); hdl.position.set(sx * 0.047, 0.11, 0); hdl.rotation.z = sx * -Math.PI / 2; cup.add(hdl); }
-  cup.visible = false; podium.trophy = cup; scene.add(cup);
+  cup.scale.setScalar(1.15); cup.visible = false; podium.trophy = cup; scene.add(cup);
   // confetti: little paper bits, one mesh drawn many times
   const N = 140;
   const conf = podium.confetti = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.022, 0.014), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, toneMapped: false }), N);
@@ -274,7 +274,7 @@ function startPodium(st) {
   podium.centre.copy(meSeat.pos).addScaledVector(podium.face, 0.72);
   const g = podium.group;
   g.position.copy(podium.centre); g.rotation.y = Math.atan2(podium.face.x, podium.face.z); g.visible = true;
-  podium.light.intensity = 7; podium.light.target.position.set(0, 0, 0);
+  podium.light.intensity = 3.2; podium.light.target.position.set(0, 0, 0);
   podium.on = true;
   const best = st.standings[0].total;
   st.standings.slice(0, 3).forEach((row, i) => {
@@ -309,9 +309,9 @@ function stepPodium(dt) {
     podium.confetti.setMatrixAt(i, _m4.compose(b.p, _qc.setFromEuler(b.r), _one));
   }
   podium.confetti.instanceMatrix.needsUpdate = true;
-  // the cup in the winner's raised hands
-  const w = [...P.values()].find((s) => s.podium?.first);
-  if (w) { _a.addVectors(w.b.hand_r.getWorldPosition(_a), w.b.hand_l.getWorldPosition(_b)).multiplyScalar(0.5); podium.trophy.position.copy(_a).addScaledVector(UP, 0.01); podium.trophy.rotation.y = T * 1.5; }
+  // the cup stands on the top block, in front of the winner, turning slowly
+  podium.trophy.position.set(0.105, PODIUM[0].h + 0.012, 0.1).applyEuler(podium.group.rotation).add(podium.group.position);
+  podium.trophy.rotation.y = T * 0.8;
 }
 
 // a chair sized for one kid: its seat sits where that kid's hips are, its back behind them
@@ -542,7 +542,7 @@ function standOnPodium(s, dt) {
 
 // ------------------------------------------------------------------------------------------------ what happens
 // view: what the table is showing now. Timers run on the scene's clock.
-const view = { round: null, phase: null, shuffleUntil: 0, picked: new Set(), suspect: null, st: null, shot: 'wide', shotAt: 0, bubble: null, sirenUntil: 0 };
+const view = { round: null, phase: null, shuffleUntil: 0, picked: new Set(), suspect: null, st: null, shot: 'wide', shotAt: 0, bubble: null, sirenUntil: 0, safe: { top: 0.08, bottom: 0.6, left: 0, right: 1 } };
 let timers = [];
 const later = (s, fn) => timers.push({ at: T + s, fn });
 // the shuffle's end on the wall clock too, so a slow or paused tab doesn't hold up picking
@@ -887,8 +887,16 @@ function direct(dt, st, suspects) {
     wantAt.set(0, TH + 0.12, 0);
     wantPos.set(Math.sin(a) * 1.45 * far, 1.35 * far, Math.cos(a) * 1.45 * far);
   } else if (shot === 'podium' && podium.on) {
-    wantAt.copy(podium.centre).setY(0.78);
-    wantPos.copy(podium.centre).addScaledVector(podium.face, 1.75 * far).setY(1.0 + 0.25 * (far - 1));
+    // Frame the three blocks and the kids on them, whole, in the part of the screen the result card leaves free.
+    const sf = view.safe, tanV = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    const hNeed = 1.36 / Math.max(0.25, sf.bottom - sf.top), wNeed = 1.2 / Math.max(0.25, sf.right - sf.left);
+    const dist = Math.max(hNeed / (2 * tanV), wNeed / (2 * tanV * camera.aspect)) + 0.2;
+    const Hv = 2 * dist * tanV, Hw = Hv * camera.aspect;
+    const yc = 0.66 - Hv / 2 + ((sf.top + sf.bottom) / 2) * Hv;
+    const xc = Hw / 2 - ((sf.left + sf.right) / 2) * Hw;
+    _c.crossVectors(_d.copy(podium.face).negate(), UP).normalize(); // screen right
+    wantAt.copy(podium.centre).addScaledVector(_c, xc).setY(yc);
+    wantPos.copy(wantAt).addScaledVector(podium.face, dist);
   }
   else if (shot === 'suspects') {
     const police = P.get(r.policeId);
@@ -1021,6 +1029,11 @@ function draw(kids) {
   });
   R.setPixelRatio(Q.ratio); resize();
   return pics;
+}
+
+// The part of the screen the HUD leaves free for the podium, as fractions from the top left.
+export function setSafe(top, bottom, left = 0, right = 1) {
+  Object.assign(view.safe, { top, bottom, left, right });
 }
 
 // Where a kid's head is on the screen (CSS pixels), for the points that fly up into the scoreboard.

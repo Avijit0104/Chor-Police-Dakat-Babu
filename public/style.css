@@ -959,3 +959,21 @@ body.anim #app .screen { pointer-events: auto; max-width: 480px; margin: 0 auto;
 @keyframes tick { 50% { transform: scale(1.12); } }
 .podium-board li.me { outline: 1px solid rgba(246, 185, 59, 0.6); border-radius: 8px; }
 @media (prefers-reduced-motion: reduce) { .countdown.hurry, .mini-board li.pop { animation: none; } }
+
+/* Animated mode: the winner's card stays small so the podium shows above it (or beside it, sideways) */
+.anim-hud.over .prompt { gap: 6px; padding: 10px 12px; max-height: 44vh; }
+.anim-hud.over .win-head { font-size: 22px; margin: 0; color: var(--babu); }
+.anim-hud.over .win-sub { margin: 0; font-size: 13px; color: var(--muted, #b9b3cc); }
+.podium-board { list-style: none; margin: 2px 0; padding: 0; width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 4px 6px; }
+.podium-board li { display: flex; align-items: center; gap: 6px; padding: 4px 8px; border-radius: 10px; background: rgba(255, 255, 255, 0.05); font-size: 14px; min-width: 0; }
+.podium-board li .nm { flex: 1; min-width: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.podium-board li .nm small { opacity: 0.7; font-size: 11px; }
+.podium-board li b { font-variant-numeric: tabular-nums; }
+.podium-board li.me { outline: 1px solid rgba(246, 185, 59, 0.7); }
+.anim-hud.over .prompt .btn.big { min-height: 46px; }
+.anim-hud.over .prompt details { width: 100%; font-size: 13px; }
+.anim-hud.over .prompt details table { width: 100%; font-size: 12px; }
+@media (orientation: landscape) and (max-height: 520px) {
+  .anim-hud.over .prompt { width: min(340px, 40vw); max-height: 80vh; }
+  .podium-board { grid-template-columns: 1fr; }
+}
