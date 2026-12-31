@@ -889,10 +889,11 @@ function direct(dt, st, suspects) {
   } else if (shot === 'podium' && podium.on) {
     // Frame the three blocks and the kids on them, whole, in the part of the screen the result card leaves free.
     const sf = view.safe, tanV = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
-    const hNeed = 1.36 / Math.max(0.25, sf.bottom - sf.top), wNeed = 1.2 / Math.max(0.25, sf.right - sf.left);
-    const dist = Math.max(hNeed / (2 * tanV), wNeed / (2 * tanV * camera.aspect)) + 0.2;
+    // kids with raised arms reach about 1.6 m; the side kids' shoulders reach about 0.75 m from the middle
+    const hNeed = 1.66 / Math.max(0.25, sf.bottom - sf.top), wNeed = 1.6 / Math.max(0.25, sf.right - sf.left);
+    const dist = Math.max(hNeed / (2 * tanV), wNeed / (2 * tanV * camera.aspect)) + 0.35;
     const Hv = 2 * dist * tanV, Hw = Hv * camera.aspect;
-    const yc = 0.66 - Hv / 2 + ((sf.top + sf.bottom) / 2) * Hv;
+    const yc = 0.8 - Hv / 2 + ((sf.top + sf.bottom) / 2) * Hv;
     const xc = Hw / 2 - ((sf.left + sf.right) / 2) * Hw;
     _c.crossVectors(_d.copy(podium.face).negate(), UP).normalize(); // screen right
     wantAt.copy(podium.centre).addScaledVector(_c, xc).setY(yc);
