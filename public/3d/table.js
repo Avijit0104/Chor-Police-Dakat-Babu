@@ -864,8 +864,9 @@ function direct(dt, st, suspects) {
   // (on an upright phone it rises over that kid's head and looks down, so the Babu isn't a giant close-up)
   const face = (s) => {
     s.kid.headWorld(_a);
-    wantAt.copy(_a).addScaledVector(UP, -0.1 - 0.1 * (far - 1));
-    wantPos.copy(_a).addScaledVector(s.fwd, 0.82 + 0.5 * (far - 1)).addScaledVector(UP, 0.12 + 0.55 * (far - 1)).addScaledVector(s.right, 0.1);
+    wantAt.copy(_a).addScaledVector(UP, -0.1 - 0.25 * (far - 1));
+    wantPos.copy(_a).addScaledVector(s.fwd, 0.82 + 0.3 * (far - 1)).addScaledVector(s.right, 0.1 + 0.5 * (far - 1))
+      .addScaledVector(UP, Math.min(2.4 - _a.y, 0.12 + 1.7 * (far - 1)));
   };
   let shot = view.shot;
   if (shot === 'babu' && !P.get(r.babuId)) shot = 'wide';
