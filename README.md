@@ -7,16 +7,16 @@ The classic chit game **Chor, Police, Dakat, Babu**, made for phones. Four playe
 Free, nothing to download, works in any phone browser.
 
 <p align="center">
-  <img src="docs/screenshots/1-home.png" width="200" alt="Start screen">
-  <img src="docs/screenshots/2-lobby.png" width="200" alt="Lobby with a room code and two empty seats for bots">
-  <img src="docs/screenshots/3-shuffle.png" width="200" alt="Shuffling the chits before a round">
-  <img src="docs/screenshots/4-babu.png" width="200" alt="The Babu choosing Chor or Dakat">
+  <img src="docs/screenshots/1-home.png" width="200" alt="Start screen with Animated 3D picked">
+  <img src="docs/screenshots/2-lobby.png" width="200" alt="Lobby: room code, game style, match length and the nine kids to pick">
+  <img src="docs/screenshots/3-shuffle.png" width="200" alt="Hands mixing the chits on the table">
+  <img src="docs/screenshots/4-babu.png" width="200" alt="The Babu shows their open chit and calls out who to find">
 </p>
 <p align="center">
-  <img src="docs/screenshots/5-investigating.png" width="200" alt="Everyone watching the Police investigate">
-  <img src="docs/screenshots/6-chit.png" width="200" alt="Peeking at your secret chit">
+  <img src="docs/screenshots/5-police.png" width="200" alt="The Police taps one of the two suspects at the table">
+  <img src="docs/screenshots/6-chit.png" width="200" alt="Your chit lies folded on the table; tap to peek">
   <img src="docs/screenshots/7-result.png" width="200" alt="Round result: the Police guessed wrong and loses 900">
-  <img src="docs/screenshots/8-over.png" width="200" alt="Game over with the final standings">
+  <img src="docs/screenshots/8-over.png" width="200" alt="Game over: the top three on the trophy podium">
 </p>
 
 ## Two ways to play

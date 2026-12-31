@@ -103,7 +103,7 @@ Since 2026-12-31 there are two game styles, picked when a room is created (and c
 | `worker.mjs` | Cloudflare version of `server.js`: Worker + `Game` Durable Object (see Decisions → Cloudflare). |
 | `wrangler.jsonc` | Cloudflare config: worker name `cpdb`, static files from `public/`, the `GAME` Durable Object binding (SQLite storage), `nodejs_compat` for `game.js`'s `crypto`. |
 | `README.md` | Player-facing guide: play link, screenshots, how to start, rules, bots, Android home screen, good-to-know. At the owner's request it says nothing about running or hosting the server (that lives here). |
-| `docs/screenshots/*.png` | The 8 README screenshots, 390×844 at 2× scale. |
+| `docs/screenshots/*.png` | The 8 README screenshots of the Animated mode (1-home, 2-lobby, 3-shuffle, 4-babu, 5-police, 6-chit, 7-result, 8-over), phone-sized 404×873. Taken on 2026-12-31 in Chrome with the live site in a 390×844 frame; `scripts/screenshots.js` still makes the older Normal-mode set (and names its fifth shot `5-investigating`). |
 | `scripts/screenshots.js` | Retakes those screenshots: starts the server on port 3998 (`BOT_DELAY_MS=3000`), drives headless Chrome over the DevTools protocol (no extra dependency; `CHROME` env variable overrides the path), and plays as Avijit with "Munu" on a plain WebSocket and 2 bots. Run `node scripts/screenshots.js`. |
 
 ## How it works
