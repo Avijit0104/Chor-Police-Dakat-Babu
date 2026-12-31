@@ -729,11 +729,11 @@ function direct(dt, st, suspects) {
     const [a, b] = suspects;
     a.kid.headWorld(_a); b.kid.headWorld(_b);
     const mid = _c.addVectors(_a, _b).multiplyScalar(0.5);
-    wantAt.copy(mid).addScaledVector(UP, -0.12);
-    // over the Police's shoulder, looking at the two suspects
+    wantAt.copy(mid).addScaledVector(UP, -0.2);
+    // high over the Police's shoulder, looking down at the two suspects (the Police's head stays low in the picture)
     police.kid.headWorld(_d);
     const dir = V().subVectors(mid, _d).setY(0).normalize();
-    wantPos.copy(_d).addScaledVector(dir, -0.55 * far).addScaledVector(UP, 0.22 * far).addScaledVector(V().crossVectors(dir, UP), 0.18);
+    wantPos.copy(_d).addScaledVector(dir, -0.5 * far).addScaledVector(UP, 0.58 * far).addScaledVector(V().crossVectors(dir, UP), 0.12);
   } else {
     wantAt.set(0, TH + 0.05, 0).addScaledVector(meSeat.fwd, 0.12);
     wantPos.copy(meSeat.pos).multiplyScalar(1.8 * far).setY(2.25 * far);
