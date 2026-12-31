@@ -128,8 +128,12 @@ const clothTex = () => canvasTex(512, 512, (x, w, h) => {
 });
 // a folded chit (outside) and an opened chit with the role on it
 const paperTex = () => canvasTex(128, 96, (x, w, h) => {
-  x.fillStyle = '#f7f1df'; x.fillRect(0, 0, w, h); noise(x, w, h, 0.05, 300);
-  x.strokeStyle = 'rgba(120,100,60,0.35)'; x.lineWidth = 2; x.beginPath(); x.moveTo(w / 2, 0); x.lineTo(w / 2, h); x.stroke();
+  // a scrap torn from a school exercise book: white with blue lines, so it stands out on the cream cloth
+  x.fillStyle = '#ffffff'; x.fillRect(0, 0, w, h); noise(x, w, h, 0.04, 300);
+  x.strokeStyle = 'rgba(70,120,220,0.75)'; x.lineWidth = 3;
+  for (let y = 14; y < h; y += 18) { x.beginPath(); x.moveTo(0, y); x.lineTo(w, y); x.stroke(); }
+  x.strokeStyle = 'rgba(220,60,60,0.8)'; x.beginPath(); x.moveTo(20, 0); x.lineTo(20, h); x.stroke();
+  x.strokeStyle = 'rgba(90,70,40,0.5)'; x.lineWidth = 2; x.beginPath(); x.moveTo(w / 2, 0); x.lineTo(w / 2, h); x.stroke();
 });
 const roleTex = {};
 function chitFace(role) {
@@ -241,16 +245,16 @@ function makeChair(seatY) {
 
 // ------------------------------------------------------------------------------------------------ chits
 const chitMats = {};
-const CHIT_W = 0.06, CHIT_D = 0.04;
+const CHIT_W = 0.085, CHIT_D = 0.058;
 let chits = [];
 function makeChits() {
   for (const c of chits) scene.remove(c.g);
   chits = [0, 1, 2, 3].map((i) => {
     const g = new THREE.Group();
-    const fold = new THREE.Mesh(new THREE.BoxGeometry(CHIT_W, 0.008, CHIT_D), chitMats.paper);
+    const fold = new THREE.Mesh(new THREE.BoxGeometry(CHIT_W, 0.012, CHIT_D), chitMats.paper);
     fold.castShadow = true; fold.userData.chit = i; g.add(fold);
     // a bigger, invisible box makes a small chit easy to tap
-    const hit = new THREE.Mesh(new THREE.BoxGeometry(CHIT_W * 1.9, 0.05, CHIT_D * 2.2), hitMat());
+    const hit = new THREE.Mesh(new THREE.BoxGeometry(CHIT_W * 1.3, 0.06, CHIT_D * 2.6), hitMat());
     hit.userData.chit = i; g.add(hit);
     const open = new THREE.Mesh(new THREE.PlaneGeometry(0.15, 0.112), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, toneMapped: false }));
     open.visible = false; g.add(open);
@@ -259,7 +263,7 @@ function makeChits() {
   });
 }
 const hitMat = () => { const m = new THREE.MeshBasicMaterial(); m.colorWrite = false; m.depthWrite = false; return m; };
-const SPOTS = [-0.135, -0.045, 0.045, 0.135];
+const SPOTS = [-0.17, -0.057, 0.057, 0.17];
 
 // ------------------------------------------------------------------------------------------------ the kids
 const P = new Map(); // playerId -> seat
