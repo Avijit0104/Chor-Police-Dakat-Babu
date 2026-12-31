@@ -462,7 +462,8 @@ function pose(s, dt) {
   const once = k.once;
   k.model.position.y = 0;
   for (const [bone, q] of s.rest) bone.quaternion.copy(q);
-  k.update(dt, { speed: 0, t: T, talk: s.task === 'talk', glow: s.glow });
+  // on the podium the winner dances and the others chat and gesture, using the kids' own animations (natural hands)
+  k.update(dt, { speed: 0, t: T, dance: !!s.podium?.cheer, talk: s.podium ? !s.podium.cheer : s.task === 'talk', glow: s.glow });
   const g = k.group;
   if (s.podium) return standOnPodium(s, dt);
   g.updateMatrixWorld(true);
@@ -522,22 +523,9 @@ function pose(s, dt) {
 
 // Standing on the podium at the end of the match: the winner holds the cup up and bounces, the others wave.
 function standOnPodium(s, dt) {
-  const k = s.kid, b = s.b, g = k.group, pd = s.podium;
+  const g = s.kid.group, pd = s.podium;
   g.position.copy(pd.pos); g.rotation.y = pd.rot;
-  if (pd.cheer) g.position.y += Math.abs(Math.sin(T * 5 + s.seed)) * 0.03;
-  g.updateMatrixWorld(true);
-  const F = _c.set(Math.sin(pd.rot), 0, Math.cos(pd.rot)), Rt = _d.crossVectors(F, UP).normalize();
-  const want = pd.cheer || Math.sin(T * 2 + s.seed) > 0.3 ? 1 : 0;
-  s.ikW += (want - s.ikW) * Math.min(1, dt * 4);
-  if (s.ikW > 0.01 && b.upperarm_r) {
-    k.headWorld(_a);
-    const up = pd.cheer ? 0.16 + Math.sin(T * 5 + s.seed) * 0.02 : 0.06;
-    const tR = V().copy(_a).addScaledVector(UP, up).addScaledVector(Rt, pd.cheer ? 0.05 : 0.18).addScaledVector(F, 0.04);
-    const tL = pd.cheer ? V().copy(_a).addScaledVector(UP, up).addScaledVector(Rt, -0.05).addScaledVector(F, 0.04) : null;
-    const pole = V().copy(F).multiplyScalar(-0.5).addScaledVector(UP, -1);
-    reach(b.upperarm_r, b.lowerarm_r, b.hand_r, tR, V().copy(pole).addScaledVector(Rt, 0.6), s.ikW);
-    if (tL) reach(b.upperarm_l, b.lowerarm_l, b.hand_l, tL, V().copy(pole).addScaledVector(Rt, -0.6), s.ikW);
-  }
+  s.ikW = 0;
 }
 
 // ------------------------------------------------------------------------------------------------ what happens

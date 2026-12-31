@@ -1,7 +1,7 @@
 // Lets Android install CPDB as an app. Always tries the network first so a new
 // version shows up straight away; the cache is only a fallback for a bad connection.
 
-const CACHE = 'cpdb-v16';
+const CACHE = 'cpdb-v17';
 const SHELL = ['/', '/style.css', '/app.js', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png'];
 
 self.addEventListener('install', (e) => {
